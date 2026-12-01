@@ -19,6 +19,72 @@ export const ROLE = {
   T: { t: '운동되는 부위', c: '#E8322A' }   // 반짝이는 빨강: 이 운동의 핵심 부위
 };
 
+
+/* 앉아서 하는 하체 기구(레그 익스텐션·레그 컬·힙 어덕션·어브덕션): 의자·등받이·패드를 몸 위치에 맞춰 그림 */
+const LEGM = {
+  l2: X => X.bind('lowerleg01.L').distanceTo(X.bind('foot.L')),
+  mid: (X, n) => X.wp(n + '.L').add(X.wp(n + '.R')).multiplyScalar(.5),
+  hands(q, X) {
+    const o = {}, hc = LEGM.mid(X, 'upperleg01').add(X.V(0, -(q.lift || 0), 0));
+    for (const s of ['L', 'R']) { const sg = s === 'L' ? 1 : -1, sh = X.wp('upperarm01.' + s), H = hc.clone().add(X.V(sg * 2.75, .35, .1)); o[s] = { H, x: H.clone().sub(sh).normalize(), palm: X.V(-sg, 0, 0) }; }
+    o.pole = s => X.V((s === 'L' ? 1 : -1) * 1, -.2, -1); return o;
+  },
+  base(q, X, P) {   // 의자 + 등받이 + 받침 + 손잡이
+    const G = X.ground, hc = LEGM.mid(X, 'upperleg01'), kn = LEGM.mid(X, 'lowerleg01'), top = hc.y - .95 - (q.lift || 0);
+    const z0 = hc.z - 1.0, z1 = Math.max(hc.z + 1.2, kn.z - .45), sp = X.wp('spine02'), fw = X.fwd(), up = X.up();
+    const seatZ = (z0 + z1) / 2;
+    P.push({ k: 'box', s: [3.4, .5, z1 - z0], p: X.V(0, top - .25, seatZ), m: 'pad' });
+    P.push({ k: 'box', s: [.7, top - .5 - G, .7], p: X.V(0, (top - .5 + G) / 2, seatZ), m: 'frame' });
+    P.push({ k: 'box', s: [3.6, .3, 7], p: X.V(0, G + .15, seatZ - .5), m: 'frame' });
+    const pr = (q.pw0 ?? q.pw) * Math.PI / 180, hc0 = hc.clone().add(X.V(0, -(q.lift || 0), 0)), up0 = X.V(0, Math.cos(pr), Math.sin(pr)), bk = X.V(0, up0.z, -up0.y);   // 등받이: 기본 자세 기준으로 고정(실수 동작에도 제자리)
+    P.push({ k: 'box', s: [3, 6.8, .55], p: hc0.clone().add(up0.clone().multiplyScalar(3.7)).add(bk.multiplyScalar(1.45)), q: X.quatUp(up0), m: 'pad' });
+    for (const sg of [-1, 1]) {   // 옆 손잡이
+      const H = hc.clone().add(X.V(sg * 2.75, .35 - (q.lift || 0), .1));
+      P.push({ k: 'cyl', s: [.15, 1.1, .15], p: H.clone(), rx: 90, m: 'pad' });
+      P.push({ k: 'box', s: [.2, .2, 1.6], p: X.V(sg * 2.75, top - .1, H.z - .3), m: 'frame' });
+      P.push({ k: 'box', s: [.2, Math.max(.1, H.y - top), .2], p: X.V(sg * 2.75, (H.y + top) / 2, H.z - .9), m: 'frame' });
+    }
+    return { G, hc, kn, top, seatZ };
+  },
+  bar(P, a, b, r, m) { const d = b.clone().sub(a); P.push({ k: 'cyl', s: [r, d.length(), r], p: a.clone().add(b).multiplyScalar(.5), q: LEGM.qUp(d), m }); },   // 두 점을 잇는 막대
+  qUp: null,
+  ext(q, X, kind) {   // 레그 익스텐션(패드: 정강이 앞) / 레그 컬(패드: 종아리 뒤 + 허벅지 위)
+    LEGM.qUp = X.quatUp; const P = [], b = LEGM.base(q, X, P), K = b.kn, A = LEGM.mid(X, 'foot'), u = A.clone().sub(K).normalize(), front = X.V(0, u.z, -u.y).normalize();
+    const side = kind === 'ext' ? 1 : -1, pc = K.clone().add(A.clone().sub(K).multiplyScalar(.84)).add(front.clone().multiplyScalar(side * .62));
+    P.push({ k: 'cyl', s: [.42, 3.8, .42], p: pc, rz: 90, m: 'pad' });   // 발목 패드
+    const piv = K.clone().add(X.V(0, 0, 0));
+    for (const sg of [-1, 1]) {
+      const pv = X.V(sg * 2.3, piv.y, piv.z), e = X.V(sg * 1.9, pc.y, pc.z);
+      P.push({ k: 'cyl', s: [.3, .5, .3], p: pv, rz: 90, m: 'steel' });
+      LEGM.bar(P, pv, e, .13, 'frame');
+      LEGM.bar(P, pv, X.V(sg * 2.3, b.top - .3, b.seatZ + 1.0), .16, 'frame');   // 회전축 받침
+    }
+    if (kind === 'curl') {   // 허벅지 고정 패드(무릎 바로 위를 위에서 누름)
+      const hc = b.hc, v = K.clone().sub(hc).normalize(), topN = X.V(0, v.z, -v.y).normalize(), tp = hc.clone().lerp(K, .8).add(topN.clone().multiplyScalar(1.0));
+      const tp0 = q.lift ? tp.clone().add(X.V(0, -(q.lift || 0), 0)) : tp;   // 실수(엉덩이 들림)에도 패드는 제자리
+      P.push({ k: 'cyl', s: [.4, 3.6, .4], p: tp0, rz: 90, m: 'pad' });
+      for (const sg of [-1, 1]) LEGM.bar(P, X.V(sg * 1.85, tp0.y, tp0.z), X.V(sg * 2.3, b.top - .3, tp0.z), .12, 'frame');
+    }
+    P.push({ k: 'box', s: [1.5, 7, 1.3], p: X.V(3.9, b.G + 3.5, b.hc.z - 1.2), m: 'frame' });   // 무게 원판 기둥
+    return P;
+  },
+  ab(q, X, dir) {   // 힙 어덕션(패드: 허벅지 안쪽) / 어브덕션(패드: 허벅지 바깥)
+    LEGM.qUp = X.quatUp; const P = [], b = LEGM.base(q, X, P);
+    for (const s of ['L', 'R']) {
+      const sg = s === 'L' ? 1 : -1, Hp = X.wp('upperleg01.' + s), K = X.wp('lowerleg01.' + s), A = X.wp('foot.' + s), v = K.clone().sub(Hp).normalize();
+      const out = X.V(v.z, 0, -v.x).normalize().multiplyScalar(sg), off = dir === 'in' ? -.82 : .82;
+      const pc = Hp.clone().lerp(K, .86).add(out.clone().multiplyScalar(off)), ry = Math.atan2(v.x, v.z) * 180 / Math.PI;
+      P.push({ k: 'box', s: [.45, 1.9, 1.7], p: pc, ry, m: 'pad' });   // 허벅지 패드
+      const pv = X.V(sg * .9, b.top - .75, b.hc.z + .4);
+      LEGM.bar(P, pv, pc.clone().add(X.V(0, -.9, 0)), .13, 'frame');
+      P.push({ k: 'box', s: [1.3, .22, 1.9], p: A.clone().add(X.V(0, -.62, .55)), ry, m: 'frame' });   // 발판
+      LEGM.bar(P, pv, A.clone().add(X.V(0, -.72, .2)), .1, 'frame');
+    }
+    P.push({ k: 'box', s: [1.5, 7, 1.3], p: X.V(0, b.G + 3.5, b.hc.z - 3.6), m: 'frame' });
+    return P;
+  }
+};
+
 export const EX = {
   squat: {
     setup: {
@@ -982,6 +1048,136 @@ export const EX = {
     mcue: '내려갈 때 등이 말리고, 올라와서는 허리를 과하게 젖혀요',
     swap: ['덤벨 루마니안 데드리프트', '힙 쓰러스트']
   },
+  lext: {
+    grip: 1, name: '레그 익스텐션', load: 'none', free: true, track: 'weight', range: [10, 15], conc: 'down', camY: -3.5, camZ: 2.5, camD: 56,
+    desc: '기구에 앉아 발목 앞 패드를 정강이로 밀어 무릎 펴기',
+    hold: { t: '옆 손잡이 잡기', how: ['의자 옆 손잡이를 가볍게 잡아 엉덩이가 뜨지 않게 눌러 줘요. 손목은 곧게.'], bad: '손잡이를 세게 당기며 몸을 뒤로 젖히면 허리가 뜨고 반동이 생겨요.' },
+    setup: { title: '머신 세팅', steps: [
+      ['등받이', '무릎 뒤가 의자 끝에 닿고, 무릎 관절(무릎 옆 가운데)이 기구 회전축과 일직선이 되게 등받이를 앞뒤로 맞춰요.'],
+      ['발목 패드', '정강이 아래쪽, 발등 바로 위(발목에서 손가락 두세 개 위)에 오게. 발등에 걸리면 발목이 꺾여요.'],
+      ['시작 각도', '무릎 약 90°에서 시작. 그보다 더 깊이 굽혀 시작하지 않아요.'],
+      ['시작 전 확인', '등과 엉덩이는 등받이·의자에 붙이고, 옆 손잡이를 잡아요.']
+    ], tip: '무릎이 회전축보다 앞이나 뒤에 있으면 펼 때 패드가 정강이를 문지르며 무릎에 부담이 가요.' },
+    phases: [['펴기', '발끝은 몸 쪽으로, 무릎을 끝까지', 1.8, 'down'], ['멈춤', '허벅지 앞을 1초 조이기', .8, 'hold'], ['내리기', '3초 동안 무릎 90°까지', 2.8, 'up'], ['아래에서', '원판을 내려놓지 않기', .5, 'rest']],
+    pose(t, mk) {
+      const pw = -12 - (mk ? 7 * t : 0), lift = mk ? .45 * t : 0, kn = mk ? Math.max(0, 88 - 96 * t) : 88 - 80 * t;
+      return { pw, pw0: -12, lift, lock: mk && t > .8, hipS: { L: 92 + pw + (mk ? 10 * t : 0), R: 92 + pw + (mk ? 10 * t : 0) }, kneeS: { L: kn, R: kn }, ankS: { L: mk ? -25 * t : 8, R: mk ? -25 * t : 8 }, L: mk ? -6 * t : 0, T: 0, C: 0, elev: mk ? 6 * t : 0 };
+    },
+    place: (q, X) => ({ pt: X.wp('upperleg01.L').add(X.wp('upperleg01.R')).multiplyScalar(.5), to: X.V(0, X.ground + LEGM.l2(X) + 1.5 + (q.lift || 0), 0) }),
+    hands: (q, X) => LEGM.hands(q, X),
+    parts: (q, X) => LEGM.ext(q, X, 'ext'),
+    roles: ph => ph === 'down' || ph === 'hold' ? { quad: 'T', abs: 'G', forearm: 'G' } : { quad: 'T', abs: 'G', forearm: 'G' },   // 대퇴사두근
+    checks: [
+      ['엉덩이는 의자에 붙인 채', q => (q.lift || 0) < .15, '반동으로 차올려 엉덩이가 의자에서 떠요'],
+      ['끝에서 무릎 살짝 여유', q => !q.lock, '끝에서 무릎을 쾅 잠가요'],
+      ['발끝은 몸 쪽으로', q => q.ankS.L >= 0, '발끝을 펴서 발목으로 차요']
+    ],
+    cues: [
+      '무릎 관절을 기구 회전축에 맞추고, 패드는 발목 바로 위 정강이에 와요. 등과 엉덩이는 붙이고 손잡이를 잡아요.',
+      '발끝을 몸 쪽으로 당긴 채 정강이로 패드를 밀어 무릎을 펴요. 반동 없이 허벅지 앞으로 들어 올려요.',
+      '끝에서 1초 허벅지 앞을 조이고, 무릎은 쾅 잠그지 않아요.',
+      '3초 동안 천천히 내리며 무릎 90°에서 멈춰요. 원판이 쿵 내려앉지 않게.'
+    ],
+    mcue: '반동으로 차올리며 엉덩이가 의자에서 뜨고 몸이 뒤로 젖혀져요. 끝에서 무릎을 쾅 잠그고 발끝도 펴져요',
+    swap: ['레그 프레스', '박스 스쿼트(맨몸)']
+  },
+  lcurl: {
+    grip: 1, name: '시티드 레그 컬', load: 'none', free: true, track: 'weight', range: [10, 15], conc: 'down', camY: -3.5, camZ: 2.5, camD: 56,
+    desc: '기구에 앉아 허벅지를 고정하고 발목 뒤 패드를 아래로 눌러 무릎 굽히기',
+    hold: { t: '옆 손잡이 잡기', how: ['옆 손잡이를 잡아 상체를 등받이에 붙여 둬요. 손목은 곧게.'], bad: '손잡이를 당기며 상체를 앞으로 숙이면 엉덩이가 들리고 허리로 당기게 돼요.' },
+    setup: { title: '머신 세팅', steps: [
+      ['등받이', '무릎 관절(무릎 옆 가운데)이 기구 회전축과 일직선이 되게 등받이를 앞뒤로 맞춰요.'],
+      ['종아리 패드', '발뒤꿈치 바로 위, 아킬레스건 위쪽 종아리 아래에 오게. 너무 위(종아리 가운데)면 무릎을 끝까지 못 굽혀요.'],
+      ['허벅지 패드', '무릎 바로 위 허벅지를 위에서 꾹 눌러 틈이 없게 내려요. 이 패드가 엉덩이가 뜨는 걸 막아요.'],
+      ['시작 전 확인', '다리는 거의 편 상태(무릎은 잠그지 않게)에서, 발끝을 몸 쪽으로 당겨요.']
+    ], tip: '허벅지 패드가 헐거우면 당길 때 엉덩이가 들리고 허리로 당기게 돼요.' },
+    phases: [['굽히기', '뒤꿈치로 패드를 아래·뒤로', 1.8, 'down'], ['멈춤', '허벅지 뒤를 1초 조이기', .8, 'hold'], ['펴기', '3초 동안 천천히', 2.8, 'up'], ['앞에서', '무릎 잠그지 않기', .5, 'rest']],
+    pose(t, mk) {
+      const pw = -10 + (mk ? 18 * t : 0), lift = mk ? .5 * t : 0, kn = mk ? 8 + 62 * t : 8 + 97 * t;
+      return { pw, pw0: -10, lift, part: mk, hipS: { L: 92 + pw - (mk ? 14 * t : 0), R: 92 + pw - (mk ? 14 * t : 0) }, kneeS: { L: kn, R: kn }, ankS: { L: mk ? -25 * t : 8, R: mk ? -25 * t : 8 }, L: mk ? 8 * t : 0, T: mk ? 6 * t : 0, C: 0 };
+    },
+    place: (q, X) => ({ pt: X.wp('upperleg01.L').add(X.wp('upperleg01.R')).multiplyScalar(.5), to: X.V(0, X.ground + LEGM.l2(X) + 1.5 + (q.lift || 0), 0) }),
+    hands: (q, X) => LEGM.hands(q, X),
+    parts: (q, X) => LEGM.ext(q, X, 'curl'),
+    roles: () => ({ ham: 'T', calf: 'G', forearm: 'G' }),   // 햄스트링
+    checks: [
+      ['허벅지·엉덩이는 고정', q => (q.lift || 0) < .15, '상체를 숙이며 엉덩이가 들려요'],
+      ['무릎을 90° 넘게 굽히기', q => !q.part, '반만 굽히고 다시 펴요'],
+      ['발끝은 몸 쪽으로', q => q.ankS.L >= 0, '발끝을 펴서 종아리로 당겨요']
+    ],
+    cues: [
+      '무릎 관절을 기구 회전축에 맞추고, 허벅지 패드로 무릎 위를 꾹 눌러 고정해요. 종아리 패드는 발뒤꿈치 바로 위.',
+      '발끝을 몸 쪽으로 당긴 채 뒤꿈치로 패드를 아래·뒤로 눌러 무릎을 90° 넘게 굽혀요.',
+      '끝에서 1초 허벅지 뒤를 조이고, 상체는 등받이에 붙인 채.',
+      '3초 동안 천천히 펴되 끝에서 무릎을 잠그지 않아요.'
+    ],
+    mcue: '상체를 앞으로 숙이며 엉덩이가 들리고, 발끝을 펴서 종아리로 당겨요. 무릎은 반만 굽혀요',
+    swap: ['덤벨 루마니안 데드리프트', '힙 쓰러스트']
+  },
+  hadd: {
+    grip: 1, name: '힙 어덕션(모으기)', load: 'none', free: true, view: 'front', track: 'weight', range: [12, 15], conc: 'down', camY: -3.5, camZ: 1, camD: 54,
+    desc: '기구에 기대 앉아 허벅지 안쪽 패드를 안으로 모으기',
+    hold: { t: '옆 손잡이 잡기', how: ['옆 손잡이를 가볍게 잡고 등과 엉덩이를 등받이에 붙여요.'], bad: '손잡이를 당기며 상체를 앞으로 튀어나오게 하면 반동이 생겨요.' },
+    setup: { title: '머신 세팅', steps: [
+      ['앉기', '등과 엉덩이를 등받이 끝까지 붙여 앉고, 발은 발판에 올려요.'],
+      ['패드', '무릎 바로 위 허벅지 안쪽에 패드가 오게 해요.'],
+      ['시작 너비', '시작 레버로 벌리는 폭을 정해요. 허벅지 안쪽이 살짝 당기는 정도까지만. 처음엔 좁게 시작해요.'],
+      ['시작 전 확인', '배에 힘, 허리는 등받이에. 무게는 15회를 깔끔하게 할 수 있을 만큼.']
+    ], tip: '벌리기(어브덕션) 기구와 헷갈리지 않게 패드가 다리 안쪽에 오는지 꼭 확인해요.' },
+    phases: [['모으기', '허벅지 안쪽으로 패드를 안으로', 1.8, 'down'], ['멈춤', '1초 꾹', .8, 'hold'], ['벌리기', '3초 동안 시작 너비까지', 2.8, 'up'], ['벌린 채', '원판 닿기 전 멈춤', .5, 'rest']],
+    pose(t, mk) {
+      const pw = -22 + (mk ? 18 * t : 0), ab = mk ? 3 + 52 * (1 - t) : 3 + 37 * (1 - t);
+      return { pw, pw0: -22, wide: mk, hipS: { L: 98 + pw, R: 98 + pw }, kneeS: { L: 96, R: 96 }, ankS: { L: 4, R: 4 }, abS: { L: ab, R: ab }, L: mk ? 10 * t : 0, T: mk ? 8 * t : 0, C: 0 };
+    },
+    place: (q, X) => ({ pt: X.wp('upperleg01.L').add(X.wp('upperleg01.R')).multiplyScalar(.5), to: X.V(0, X.ground + LEGM.l2(X) + 1.4, 0) }),
+    hands: (q, X) => LEGM.hands(q, X),
+    parts: (q, X) => LEGM.ab(q, X, 'in'),
+    roles: () => ({ adduct: 'T', abs: 'G', forearm: 'G' }),   // 내전근
+    checks: [
+      ['시작 너비는 살짝 당기는 정도', q => !q.wide, '시작을 너무 넓게 벌려 허벅지 안쪽이 과하게 늘어나요'],
+      ['상체는 등받이에', q => (q.pw || 0) <= -12, '모을 때 상체가 앞으로 튀어나와요']
+    ],
+    cues: [
+      '등과 엉덩이를 등받이에 붙이고 발은 발판에. 패드는 무릎 바로 위 허벅지 안쪽.',
+      '숨 내쉬며 허벅지 안쪽 힘으로 패드를 모아요. 무릎이 아니라 허벅지 안쪽으로 미는 느낌.',
+      '모은 채 1초 꾹, 상체는 등받이에 그대로.',
+      '3초 동안 천천히 벌리며 시작 너비에서 멈춰요. 원판이 쿵 닿지 않게.'
+    ],
+    mcue: '시작을 너무 넓게 벌려 허벅지 안쪽이 과하게 늘어나고, 모을 때 상체가 앞으로 튀어나오며 반동을 써요',
+    swap: ['고블릿 스쿼트', '리버스 런지']
+  },
+  habd: {
+    grip: 1, name: '힙 어브덕션(벌리기)', load: 'none', free: true, view: 'front', track: 'weight', range: [12, 15], conc: 'down', camY: -3.5, camZ: 1, camD: 54,
+    desc: '기구에 기대 앉아 허벅지 바깥 패드를 바깥으로 벌리기',
+    hold: { t: '옆 손잡이 잡기', how: ['옆 손잡이를 가볍게 잡고 등과 엉덩이를 등받이에 붙여요.'], bad: '손잡이를 당기며 허리를 젖히면 엉덩이가 들썩여요.' },
+    setup: { title: '머신 세팅', steps: [
+      ['앉기', '등과 엉덩이를 등받이 끝까지 붙여 앉고, 발은 발판에 올려요.'],
+      ['패드', '무릎 바로 위 허벅지 바깥쪽에 패드가 오게 해요.'],
+      ['시작 너비', '다리를 모은 상태(무릎이 거의 붙은 정도)에서 시작해요.'],
+      ['시작 전 확인', '배에 힘, 허리는 등받이에. 무게는 15회를 깔끔하게 할 수 있을 만큼.']
+    ], tip: '엉덩이 옆(중둔근)에 힘이 들어오는지 느껴 보게. 허벅지 바깥만 뻐근하면 무게를 줄여요.' },
+    phases: [['벌리기', '무릎으로 패드를 바깥으로', 1.8, 'down'], ['멈춤', '엉덩이 옆을 1초 조이기', .8, 'hold'], ['모으기', '3초 동안 천천히', 2.8, 'up'], ['모은 채', '원판 닿기 전 멈춤', .5, 'rest']],
+    pose(t, mk) {
+      const pw = -22 - (mk ? 6 * t : 0), ab = mk ? 3 + 47 * t : 3 + 37 * t, lift = mk ? .45 * t : 0;
+      return { pw, pw0: -22, lift, hipS: { L: 98 + pw, R: 98 + pw }, kneeS: { L: 96, R: 96 }, ankS: { L: 4, R: 4 }, abS: { L: ab, R: ab }, L: mk ? -14 * t : 0, T: 0, C: 0 };
+    },
+    place: (q, X) => ({ pt: X.wp('upperleg01.L').add(X.wp('upperleg01.R')).multiplyScalar(.5), to: X.V(0, X.ground + LEGM.l2(X) + 1.4 + (q.lift || 0), 0) }),
+    hands: (q, X) => LEGM.hands(q, X),
+    parts: (q, X) => LEGM.ab(q, X, 'out'),
+    roles: () => ({ glute: 'T', abs: 'G', forearm: 'G' }),   // 중둔근(엉덩이 옆)
+    checks: [
+      ['엉덩이는 의자에 붙인 채', q => (q.lift || 0) < .15, '엉덩이를 들썩이며 반동으로 벌려요'],
+      ['허리는 등받이에', q => (q.L || 0) >= -6, '허리를 젖혀 등받이에서 떠요']
+    ],
+    cues: [
+      '등과 엉덩이를 등받이에 붙이고 발은 발판에. 패드는 무릎 바로 위 허벅지 바깥.',
+      '숨 내쉬며 무릎으로 패드를 바깥으로 밀어 벌려요. 엉덩이 옆이 조이는 느낌.',
+      '벌린 채 1초, 허리와 엉덩이는 붙인 그대로.',
+      '3초 동안 천천히 모으며 원판이 닿기 전에 멈춰요.'
+    ],
+    mcue: '허리를 젖히고 엉덩이를 들썩이며 반동으로 크게 벌려요',
+    swap: ['사이드 플랭크', '힙 쓰러스트']
+  },
   legpress: {
     grip: 1, name: '레그 프레스', load: 'none', free: true, stance: { x: 1.8, rot: 14 }, kneeUp: true, footPitch: 135, track: 'weight', range: [10, 12], camY: -3, camZ: 3, camD: 62,
     desc: '등을 대고 앉아 발판을 밀어 다리 펴기',
@@ -1167,7 +1363,7 @@ export const PLAN = {
 };
 
 /* 부위 → 운동 */
-export const POOL = [['squat', ['glute', 'quad', 'adduct']], ['smsquat', ['quad', 'glute']], ['rdl', ['ham', 'glute', 'erector']], ['smrdl', ['ham', 'glute', 'erector']], ['catcow', ['erector', 'abs']], ['legpress', ['quad', 'glute']], ['rlunge', ['glute', 'quad']], ['smsplit', ['quad', 'glute']], ['hipthrust', ['glute', 'ham']], ['latpd', ['lat', 'bicep', 'trap']], ['aspull', ['lat', 'bicep', 'trap']], ['bandlat', ['lat', 'trap']], ['bandrow', ['lat', 'trap']], ['row', ['lat', 'trap', 'bicep']], ['dbrow1', ['lat', 'trap', 'bicep']], ['smrow', ['lat', 'trap', 'bicep']], ['chest', ['pec', 'tricep', 'delt']], ['dbbench', ['pec', 'tricep', 'delt']], ['smbench', ['pec', 'tricep', 'delt']], ['inclpush', ['pec', 'tricep']], ['dbsp', ['delt', 'tricep']], ['smsp', ['delt', 'tricep']], ['facepull', ['delt', 'trap']], ['deadbug', ['abs']], ['birddog', ['abs', 'erector']], ['dbarm', ['abs']], ['dbtoe', ['abs']], ['catonly', ['abs']], ['chaircc', ['erector', 'abs']], ['boxsq', ['quad', 'glute']], ['goodam', ['ham', 'glute']], ['bandpa', ['delt', 'trap']], ['rdfly', ['delt', 'trap']], ['sideplank', ['abs']], ['dbcurl', ['bicep', 'forearm']], ['cpush', ['tricep']], ['dboh', ['tricep']], ['smcalf', ['calf']], ['bwcalf', ['calf']], ['backext', ['erector', 'glute']], ['tspine', ['erector', 'trap']], ['hipflex', ['quad', 'glute']], ['wallang', ['trap', 'delt']], ['breath', ['abs']], ['incwalk', ['glute', 'calf']]];
+export const POOL = [['squat', ['glute', 'quad', 'adduct']], ['smsquat', ['quad', 'glute']], ['rdl', ['ham', 'glute', 'erector']], ['smrdl', ['ham', 'glute', 'erector']], ['catcow', ['erector', 'abs']], ['legpress', ['quad', 'glute']], ['rlunge', ['glute', 'quad']], ['smsplit', ['quad', 'glute']], ['hipthrust', ['glute', 'ham']], ['latpd', ['lat', 'bicep', 'trap']], ['aspull', ['lat', 'bicep', 'trap']], ['bandlat', ['lat', 'trap']], ['bandrow', ['lat', 'trap']], ['row', ['lat', 'trap', 'bicep']], ['dbrow1', ['lat', 'trap', 'bicep']], ['smrow', ['lat', 'trap', 'bicep']], ['chest', ['pec', 'tricep', 'delt']], ['dbbench', ['pec', 'tricep', 'delt']], ['smbench', ['pec', 'tricep', 'delt']], ['inclpush', ['pec', 'tricep']], ['dbsp', ['delt', 'tricep']], ['smsp', ['delt', 'tricep']], ['facepull', ['delt', 'trap']], ['deadbug', ['abs']], ['birddog', ['abs', 'erector']], ['dbarm', ['abs']], ['dbtoe', ['abs']], ['catonly', ['abs']], ['chaircc', ['erector', 'abs']], ['boxsq', ['quad', 'glute']], ['goodam', ['ham', 'glute']], ['bandpa', ['delt', 'trap']], ['rdfly', ['delt', 'trap']], ['sideplank', ['abs']], ['dbcurl', ['bicep', 'forearm']], ['cpush', ['tricep']], ['dboh', ['tricep']], ['smcalf', ['calf']], ['bwcalf', ['calf']], ['backext', ['erector', 'glute']], ['tspine', ['erector', 'trap']], ['hipflex', ['quad', 'glute']], ['wallang', ['trap', 'delt']], ['breath', ['abs']], ['incwalk', ['glute', 'calf']], ['lext', ['quad']], ['lcurl', ['ham']], ['hadd', ['adduct']], ['habd', ['glute']]];
 
 /* 오늘의 운동: 초점(전신·상체·하체) × 구성 2가지(자동으로 번갈아) + 피곤한 날 */
 export const FOCUS = {
@@ -1180,8 +1376,8 @@ export const ROUTINES = {
   fullB: { f: 'full', name: '전신', focus: '엉덩이 접기 + 당기기·밀기', items: [['rdl'], ['row'], ['dbbench'], ['hipthrust'], ['birddog']], extra: ['dbsp'] },
   upperA: { f: 'upper', name: '상체', focus: '머신 위주 · 당기기 2 + 밀기 1', items: [['latpd'], ['chest'], ['row'], ['facepull'], ['deadbug']], extra: ['dbcurl', 'dboh'] },
   upperB: { f: 'upper', name: '상체', focus: '프리웨이트 섞어서 · 당기기 2 + 밀기 2', items: [['aspull'], ['dbbench'], ['dbrow1'], ['dbsp'], ['rdfly']], extra: ['dbcurl', 'dboh'] },
-  lowerA: { f: 'lower', name: '하체', focus: '앉았다 일어서기 + 엉덩이 접기', items: [['squat'], ['rdl'], ['legpress'], ['deadbug']], extra: ['smcalf'] },
-  lowerB: { f: 'lower', name: '하체', focus: '스미스·한 다리·엉덩이 위주', items: [['smsquat'], ['rlunge'], ['hipthrust'], ['backext'], ['sideplank']], extra: ['smcalf'] },
+  lowerA: { f: 'lower', name: '하체', focus: '앉았다 일어서기 + 엉덩이 접기', items: [['squat'], ['rdl'], ['legpress'], ['deadbug']], extra: ['lext', 'lcurl', 'smcalf'] },
+  lowerB: { f: 'lower', name: '하체', focus: '스미스·한 다리·엉덩이 위주', items: [['smsquat'], ['rlunge'], ['hipthrust'], ['backext'], ['sideplank']], extra: ['habd', 'hadd', 'smcalf'] },
   easy: { f: 'easy', name: '가볍게 풀기', focus: '걷기 + 척추·고관절 풀기', items: PLAN.C }
 };
 export const CONDS = {
@@ -1222,6 +1418,10 @@ export const SWAPS = {
   '랫 풀다운(V바)': { to: 'latpd', grip: 'vbar' },
   '스미스 벤치 프레스': { to: 'smbench' },
   '레그 프레스': { to: 'legpress' },
+  '레그 익스텐션': { to: 'lext' },
+  '시티드 레그 컬': { to: 'lcurl' },
+  '힙 어덕션(모으기)': { to: 'hadd' },
+  '힙 어브덕션(벌리기)': { to: 'habd' },
   '박스 스쿼트(맨몸)': { to: 'boxsq' },
   '덤벨 굿모닝(가볍게)': { to: 'goodam' },
   '힙 쓰러스트': { to: 'hipthrust' },

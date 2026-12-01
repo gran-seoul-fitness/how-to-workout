@@ -307,7 +307,7 @@ function rxBox() {
 }
 /* ---------- 쉬는 시간 타이머: 세트를 체크하면 아래에 살짝 떠요 ---------- */
 // 쉬는 시간(ACSM 권고 기반): 큰 하체·전신 다관절 2분, 상체 다관절 90초, 작은 근육 고립 60초, 코어·스트레칭 30초. 4세트째 전엔 +30초
-const REST_BIG = ['squat', 'smsquat', 'boxsq', 'rdl', 'smrdl', 'legpress', 'hipthrust', 'rlunge', 'smsplit', 'goodam'], REST_SMALL = ['dbcurl', 'dboh', 'smcalf', 'bwcalf', 'facepull', 'bandfp', 'rdfly', 'bandpa', 'backext'];
+const REST_BIG = ['squat', 'smsquat', 'boxsq', 'rdl', 'smrdl', 'legpress', 'hipthrust', 'rlunge', 'smsplit', 'goodam'], REST_SMALL = ['dbcurl', 'dboh', 'smcalf', 'bwcalf', 'facepull', 'bandfp', 'rdfly', 'bandpa', 'backext', 'lext', 'lcurl', 'hadd', 'habd'];
 const restOf = (id, i) => { const e = EX[id]; if (e.rest) return e.rest; if (e.track !== 'weight') return 30;
   const base = REST_BIG.includes(id) ? 120 : REST_SMALL.includes(id) ? 60 : 90; return base + (cond() === 'fresh' && plus() && i >= 2 ? 30 : 0); };
 let rEnd = 0, rTot = 0, rT = null;
