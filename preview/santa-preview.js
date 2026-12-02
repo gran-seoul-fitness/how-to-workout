@@ -2,7 +2,7 @@
  * 12월 챌린지 사이트에 이 파일 하나만 넣고 아래처럼 부르면 돼요.
  *   <script src="https://gran-seoul-fitness.github.io/how-to-workout/preview/santa-preview.js"></script>
  *   openSantaPreview({ points: 1240, onExchange: () => { ...기존 500P 교환 처리... } });
- * points: 회원의 현재 포인트(모르면 생략). onExchange: '500P로 교환' 버튼을 눌렀을 때 할 일.
+ * points: 회원의 현재 포인트(모르면 생략). lock: 교환을 막을 때 버튼에 띄울 문구(예: '운동 인증 5회 더 하면 교환돼요'). onExchange: '500P로 교환' 버튼을 눌렀을 때 할 일.
  */
 (function () {
   const BASE = (document.currentScript && document.currentScript.src.replace(/[^/]*$/, '')) || 'https://gran-seoul-fitness.github.io/how-to-workout/preview/';
@@ -72,7 +72,8 @@
   window.openSantaPreview = function (opt = {}) {
     if (!document.getElementById('sbp-css')) { const s = document.createElement('style'); s.id = 'sbp-css'; s.textContent = css; document.head.appendChild(s); }
     const pts = typeof opt.points === 'number' ? opt.points : null;
-    const enough = pts === null || pts >= COST;
+    const lock = typeof opt.lock === 'string' && opt.lock ? opt.lock : '';
+    const enough = !lock && (pts === null || pts >= COST);
     const dim = el(`<div class="sbp-dim" role="dialog" aria-modal="true" aria-label="산타의 운동 비법서 미리보기">
 <div class="sbp">
   <div class="sbp-xw"><button class="sbp-x" aria-label="닫기">✕</button></div>
@@ -110,7 +111,7 @@
 
   <div class="sbp-foot">
     ${pts === null ? '' : `<div class="sbp-pt"><span>내 포인트 <b>${pts.toLocaleString()}P</b></span><span>교환 후 <b>${Math.max(0, pts - COST).toLocaleString()}P</b></span></div>`}
-    <button class="sbp-go" ${enough ? '' : 'disabled'}>${enough ? `${COST}P로 교환하기` : `포인트가 ${(COST - pts).toLocaleString()}P 모자라요`}</button>
+    <button class="sbp-go" ${enough ? '' : 'disabled'}>${enough ? `${COST}P로 교환하기` : lock ? lock : `포인트가 ${(COST - pts).toLocaleString()}P 모자라요`}</button>
   </div>
 </div></div>`);
     document.body.appendChild(dim);
