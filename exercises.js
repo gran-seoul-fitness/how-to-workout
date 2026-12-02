@@ -988,6 +988,23 @@ export const EX = {
   },
   backext: {
     name: '백 익스텐션(45°)', load: 'none', free: true, track: 'reps', reps: '10~12회', sets: 2, camY: -3, camZ: 2, camD: 56,
+    parts: (q, X) => {   // 45° 백 익스텐션 기구: 발판 + 발목 롤러 + 경사 프레임 + 받침 기둥 (패드는 box)
+      LEGM.qUp = X.quatUp;
+      const P = [], G = X.ground, mid = n => X.wp(n + '.L').add(X.wp(n + '.R')).multiplyScalar(.5), A = mid('foot'), T = mid('toe1-1'), a = mid('upperleg01'), k = mid('lowerleg01');
+      const c = a.clone().lerp(k, .28), pad = c.clone().add(X.V(0, -.95, .95)), d = X.V(0, .7071, .7071), n = X.V(0, -.7071, .7071);
+      const ft = A.clone().lerp(T, .45); ft.y = G + .45;
+      P.push({ k: 'box', s: [3.4, .3, 3.2], p: ft.clone().add(X.V(0, -.15, 0)), m: 'pad' });   // 발판
+      const rol = k.clone().lerp(A, .86).sub(n.clone().multiplyScalar(.62));   // 발목 롤러(종아리 아래 뒤쪽)
+      P.push({ k: 'cyl', s: [.36, 3.4, .36], p: rol, rz: 90, m: 'pad' });
+      const top = pad.clone().add(n.clone().multiplyScalar(.75)), bot = X.V(0, G + .5, ft.z - 1.2);
+      for (const sg of [-1, 1]) {
+        LEGM.bar(P, X.V(sg * 1.2, bot.y, bot.z), X.V(sg * 1.2, top.y, top.z), .16, 'frame');   // 경사 프레임
+        LEGM.bar(P, X.V(sg * 1.9, rol.y, rol.z), X.V(sg * 1.5, ft.y - .1, ft.z - .9), .1, 'frame');   // 롤러 받침
+        LEGM.bar(P, X.V(sg * 1.2, top.y, top.z), X.V(sg * 1.2, G, top.z + .6), .16, 'frame');   // 앞 기둥
+      }
+      P.push({ k: 'box', s: [3.6, .25, top.z - bot.z + 2.6], p: X.V(0, G + .12, (top.z + bot.z) / 2), m: 'frame' });   // 바닥 받침
+      return P;
+    },
     box: { follow: true, at: X => { const a = X.wp('upperleg01.L').add(X.wp('upperleg01.R')).multiplyScalar(.5), k = X.wp('lowerleg01.L').add(X.wp('lowerleg01.R')).multiplyScalar(.5); const c = a.clone().lerp(k, .28); return { x: 0, cy: c.y - .95, h: 1.0, z: c.z + .95, w: 3.4, d: 1.4, rx: 45 }; } },   // 허벅지 앞(골반 바로 아래)을 받치는 패드
     desc: '45° 기구에서 엉덩이로 상체를 숙였다 일으키기',
     hold: { t: '팔은 가슴 앞에 모으기', how: ['팔을 가슴 앞에서 가볍게 교차하고 손목은 편하게. 목은 척추와 일직선.'], bad: '머리 뒤로 깍지 끼고 당기면 목이 꺾여요.' },
