@@ -730,22 +730,6 @@ export const EX = {
     mcue: '발을 내리며 허리가 바닥에서 떠요',
     swap: ['데드버그', '팔만 번갈아(다리는 90° 고정)']
   },
-  catonly: {
-    setup: { title: '시작 세팅', steps: [['네발', '손은 어깨 아래, 무릎은 골반 아래. 손가락을 넓게 펴요.'], ['무릎', '무릎이 아프면 매트를 접어 받쳐요.']] },
-    name: '고양이 자세만 천천히', load: 'none', quad: true, track: 'reps', reps: '8회', sets: 1,
-    desc: '네발 자세에서 등을 둥글게 마는 동작만 천천히',
-    hold: { t: '손바닥 짚기', how: ['손은 어깨 아래, 손가락을 넓게 펴고 바닥을 밀어요.'], bad: '손목 쪽으로만 체중이 쏠리면 손목이 아파요.' },
-    phases: [['말기', '숨 내쉬며 꼬리뼈부터', 3, 'cat'], ['멈춤', '바닥을 밀어 등 넓히기', 1, 'hold'], ['돌아오기', '평평한 등으로', 2, 'back'], ['쉬기', '', 1, 'rest0']],
-    pose(t, mk) {
-      const c = Math.max(0, t);
-      return mk ? { P: -5 * c, L: 40 * c, T: 3 * c, C: 30 * c, scap: 0, knee: 90, ank: -45 } : { P: -12 * c, L: 26 * c, T: 30 * c, C: 28 * c, scap: 14 * c, knee: 90, ank: -45 };
-    },
-    roles: () => ({ abs: 'T', erector: 'B', delt: 'G', tricep: 'G' }),
-    checks: [['꼬리뼈부터 한 마디씩', () => true, ''], ['등 가운데까지 둥글게', q => (q.T || 0) >= 10, '허리만 말리고 등은 굳어 있어요']],
-    cues: ['손은 어깨 아래, 무릎은 골반 아래. 등은 평평하게.', '숨을 내쉬며 꼬리뼈부터 한 마디씩 둥글게 말아요.', '바닥을 밀어 날개뼈 사이를 넓히고, 천천히 돌아와요.'],
-    mcue: '허리만 한 번에 말리고 등(흉추)은 그대로예요',
-    swap: ['캣카우']
-  },
   bandpa: {
     setup: { title: '시작 세팅', steps: [['밴드', '가장 가벼운 밴드부터. 양끝을 어깨너비로 잡아요.'], ['자세', '팔은 가슴 높이로 앞으로 뻗고, 팔꿈치는 살짝만 굽혀요. 갈비뼈는 내리고 배에 힘.']] },
     grip: 1, name: '밴드 풀 어파트', load: 'none', prop: 'band', track: 'reps', reps: '12~15회', sets: 2, camD: 46,
@@ -876,28 +860,6 @@ export const EX = {
     cues: ['손은 어깨 아래, 무릎은 골반 아래. 등은 테이블처럼.', '배에 힘을 주고 한쪽 팔과 반대쪽 다리를 바닥과 평행하게 길게.', '골반이 돌아가지 않게 버텼다가 돌아와 반대쪽.'],
     mcue: '다리를 너무 높이 들어 허리가 젖혀지고 고개도 들려요',
     swap: ['캣카우', '데드버그']
-  },
-  chaircc: {
-    setup: { title: '시작 세팅', steps: [['의자', '바퀴 없는 의자 앞쪽에 앉아 발은 골반너비로 바닥에.'], ['손', '손은 무릎 위에 가볍게 얹어요.']] },
-    name: '의자 캣카우', load: 'none', seated: true, box: { dz: -.4 }, track: 'reps', reps: '8회', sets: 1, camD: 50,
-    desc: '의자에 앉아 손을 무릎에 두고 등을 둥글게 말았다 펴기',
-    hold: { t: '손은 무릎 위', how: ['손바닥을 무릎 위에 편하게 얹고 손목은 곧게. 손으로 무릎을 살짝 밀면 등이 더 잘 말려요.'], bad: '손에 체중을 실어 버티면 어깨가 으쓱 올라가요.' },
-    phases: [['소', '숨 들이쉬며 가슴을 앞으로', 3, 'down'], ['멈춤', '', .8, 'hold'], ['돌아오기', '', 1.4, 'up'], ['고양이', '숨 내쉬며 등을 둥글게', 3, 'down2'], ['멈춤', '', .8, 'hold2'], ['돌아오기', '', 1.4, 'up2'], ['쉬기', '', .6, 'rest']],
-    pose(t, mk, side = 'L') {   // side L = 소(골반 앞으로·가슴 열기), R = 고양이(골반 말기·등 둥글게)
-      const cow = side === 'L';
-      if (mk) return cow ? { lean: 0, P: 10 * t, L: -30 * t, T: 0, C: -30 * t, elev: 6 * t } : { lean: 0, P: -4 * t, L: 30 * t, T: 2 * t, C: 30 * t, elev: 6 * t };
-      return cow ? { lean: -4 * t, P: 24 * t, L: -14 * t, T: -6 * t, C: -4 * t, scap: -10 * t } : { lean: 0, P: -14 * t, L: 22 * t, T: 26 * t, C: 22 * t, scap: 14 * t };   // P+: 골반 앞으로 기울기(가슴 앞으로), P−: 골반 뒤로 말기
-    },
-    hands(q, X) {
-      const o = {};
-      for (const s of ['L', 'R']) { const kn = X.wp('lowerleg01.' + s), sh = X.wp('upperarm01.' + s), H = kn.clone().add(X.V(0, .55, -.3)); o[s] = { H, x: H.clone().sub(sh), palm: X.V(0, -1, 0) }; }
-      o.pole = s => X.V((s === 'L' ? 1 : -1) * .6, -.4, -1); return o;
-    },
-    roles: ph => ph === 'down2' || ph === 'hold2' ? { abs: 'T', erector: 'B' } : { erector: 'T', abs: 'B' },
-    checks: [['허리만 꺾지 않기', q => (q.L || 0) >= -24, '허리만 과하게 꺾여요'], ['목은 길게', q => (q.C || 0) >= -20, '고개를 너무 젖혀요']],
-    cues: ['의자 앞쪽에 앉아 발은 바닥, 손은 무릎 위에.', '숨 들이쉬며 골반을 앞으로 기울이고 가슴을 열어요.', '숨 내쉬며 골반을 말고 등을 둥글게. 천천히 반복.'],
-    mcue: '등은 그대로 두고 허리와 목만 크게 꺾어요',
-    swap: ['캣카우', '고양이 자세만 천천히']
   },
   inclpush: {
     name: '인클라인 푸시업', load: 'none', smithB: true, track: 'reps', reps: '8~12회', sets: 2, camY: -2, camZ: 3.5, camD: 60,
@@ -1332,7 +1294,7 @@ export const EX = {
       '아프지 않은 범위에서 천천히. 허리·목 통증이 있거나 디스크 진단을 받았다면 전문가와 먼저 상의해요.'
     ],
     mcue: '척추가 분절되지 않고 허리만 한 번에 꺾여요. 등(흉추)은 굳어 있고 고개도 과하게 젖혀요',
-    swap: ['고양이 자세만 천천히', '의자에 앉아서 하는 캣카우']
+    swap: ['버드독', '흉추 회전']
   }
 };
 
@@ -1363,7 +1325,7 @@ export const PLAN = {
 };
 
 /* 부위 → 운동 */
-export const POOL = [['squat', ['glute', 'quad', 'adduct']], ['smsquat', ['quad', 'glute']], ['rdl', ['ham', 'glute', 'erector']], ['smrdl', ['ham', 'glute', 'erector']], ['catcow', ['erector', 'abs']], ['legpress', ['quad', 'glute']], ['rlunge', ['glute', 'quad']], ['smsplit', ['quad', 'glute']], ['hipthrust', ['glute', 'ham']], ['latpd', ['lat', 'bicep', 'trap']], ['aspull', ['lat', 'bicep', 'trap']], ['bandlat', ['lat', 'trap']], ['bandrow', ['lat', 'trap']], ['row', ['lat', 'trap', 'bicep']], ['dbrow1', ['lat', 'trap', 'bicep']], ['smrow', ['lat', 'trap', 'bicep']], ['chest', ['pec', 'tricep', 'delt']], ['dbbench', ['pec', 'tricep', 'delt']], ['smbench', ['pec', 'tricep', 'delt']], ['inclpush', ['pec', 'tricep']], ['dbsp', ['delt', 'tricep']], ['smsp', ['delt', 'tricep']], ['facepull', ['delt', 'trap']], ['deadbug', ['abs']], ['birddog', ['abs', 'erector']], ['dbarm', ['abs']], ['dbtoe', ['abs']], ['catonly', ['abs']], ['chaircc', ['erector', 'abs']], ['boxsq', ['quad', 'glute']], ['goodam', ['ham', 'glute']], ['bandpa', ['delt', 'trap']], ['rdfly', ['delt', 'trap']], ['sideplank', ['abs']], ['dbcurl', ['bicep', 'forearm']], ['cpush', ['tricep']], ['dboh', ['tricep']], ['smcalf', ['calf']], ['bwcalf', ['calf']], ['backext', ['erector', 'glute']], ['tspine', ['erector', 'trap']], ['hipflex', ['quad', 'glute']], ['wallang', ['trap', 'delt']], ['breath', ['abs']], ['incwalk', ['glute', 'calf']], ['lext', ['quad']], ['lcurl', ['ham']], ['hadd', ['adduct']], ['habd', ['glute']]];
+export const POOL = [['squat', ['glute', 'quad', 'adduct']], ['smsquat', ['quad', 'glute']], ['rdl', ['ham', 'glute', 'erector']], ['smrdl', ['ham', 'glute', 'erector']], ['catcow', ['erector', 'abs']], ['legpress', ['quad', 'glute']], ['rlunge', ['glute', 'quad']], ['smsplit', ['quad', 'glute']], ['hipthrust', ['glute', 'ham']], ['latpd', ['lat', 'bicep', 'trap']], ['aspull', ['lat', 'bicep', 'trap']], ['bandlat', ['lat', 'trap']], ['bandrow', ['lat', 'trap']], ['row', ['lat', 'trap', 'bicep']], ['dbrow1', ['lat', 'trap', 'bicep']], ['smrow', ['lat', 'trap', 'bicep']], ['chest', ['pec', 'tricep', 'delt']], ['dbbench', ['pec', 'tricep', 'delt']], ['smbench', ['pec', 'tricep', 'delt']], ['inclpush', ['pec', 'tricep']], ['dbsp', ['delt', 'tricep']], ['smsp', ['delt', 'tricep']], ['facepull', ['delt', 'trap']], ['deadbug', ['abs']], ['birddog', ['abs', 'erector']], ['dbarm', ['abs']], ['dbtoe', ['abs']], ['boxsq', ['quad', 'glute']], ['goodam', ['ham', 'glute']], ['bandpa', ['delt', 'trap']], ['rdfly', ['delt', 'trap']], ['sideplank', ['abs']], ['dbcurl', ['bicep', 'forearm']], ['cpush', ['tricep']], ['dboh', ['tricep']], ['smcalf', ['calf']], ['bwcalf', ['calf']], ['backext', ['erector', 'glute']], ['tspine', ['erector', 'trap']], ['hipflex', ['quad', 'glute']], ['wallang', ['trap', 'delt']], ['breath', ['abs']], ['incwalk', ['glute', 'calf']], ['lext', ['quad']], ['lcurl', ['ham']], ['hadd', ['adduct']], ['habd', ['glute']]];
 
 /* 오늘의 운동: 초점(전신·상체·하체) × 구성 2가지(자동으로 번갈아) + 피곤한 날 */
 export const FOCUS = {
@@ -1438,6 +1400,4 @@ export const SWAPS = {
   '팔만 번갈아(다리는 90° 고정)': { to: 'dbarm' },
   '발끝 바닥 찍기(무릎 굽힌 채)': { to: 'dbtoe' },
   '버드독': { to: 'birddog' },
-  '고양이 자세만 천천히': { to: 'catonly' },
-  '의자에 앉아서 하는 캣카우': { to: 'chaircc' },
 };
