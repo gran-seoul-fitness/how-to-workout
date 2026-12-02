@@ -875,7 +875,7 @@ export async function createEngine() {
     if (S.mode === 'map') {
       const q = { knee: 0, ank: 0, L: 0, T: 0, C: 0, P: 0, hip: 0 }; applyPose(q, ex);
       if (H.mesh.morphTargetInfluences) H.mesh.morphTargetInfluences[0] = window.__grip || 0;
-      const pk = 'map' + S.sel; if (pk !== paintKey) { paintKey = pk; paint(S.sel ? { [S.sel]: 'R' } : {}, 1); }
+      const pk = 'map' + S.sel; if (pk !== paintKey) { paintKey = pk; paint(S.sel ? (Array.isArray(S.sel) ? Object.fromEntries(S.sel.map(m => [m, 'R'])) : { [S.sel]: 'R' }) : {}, 1); }
       dbL.visible = dbR.visible = dbG.visible = false; BENCH.visible = BOX.visible = BAND.visible = LP.visible = PUB.visible = false; if (CAB) CAB.g.visible = false; BL.forEach(m => m.visible = false); if (MACH) MACH.g.visible = false; if (MACHP) MACHP.g.visible = false; if (MACHR) MACHR.g.visible = false; if (MACHW) MACHW.g.visible = false; if (MACHM) MACHM.g.visible = false; if (MACHS) MACHS.g.visible = false; PARTS.visible = false; JM.forEach(g => g.visible = false); sLine.visible = false;
       ctl.update(); renderer.render(scene, cam); return;
     }
