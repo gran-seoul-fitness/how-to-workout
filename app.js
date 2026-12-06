@@ -84,6 +84,7 @@ function show(s, noWarp) {
   if (s === 'map') boot().then(e => { $('#mapView .loading')?.remove(); e.mount($('#mapView'), 'map'); setRot($('#mapView'), false); e.setView($('#mapView .chip.on').dataset.mv); const G = GROUPS.find(x => x.k === selG); if (G && !sel) e.setSel(G.mus); }); if (s === 'map') renderGrp();
   if (s === 'detail' && !EX[cur].guide) boot().then(e => { $('#exView .loading')?.remove(); e.mount($('#exView'), 'ex'); setRot($('#exView'), false); if (e.S.ex !== cur || e.S.mode !== 'ex' || !e.__seen) { e.setEx(cur); e.setView(EX[cur].view || 'side'); e.__seen = true; } if ((S.grip || {})[cur]) e.setGrip(S.grip[cur]); e.setMistake(false); $('#mBtn').classList.remove('on'); $('#mcue').classList.remove('on'); syncChips(); });
   if (s === 'log') renderLog();
+  renderSetbar();
   window.scrollTo(0, 0);
 }
 $$('#tabs button').forEach(b => b.onclick = () => show(b.dataset.s));
@@ -275,6 +276,44 @@ function onFrame({ ex, ph, i, roles, q }) {
 }
 
 /* 기록 + 추천 */
+// 세트 체크(목록의 ✓와 아래 세트 바가 함께 써요)
+function checkSet(i) {
+  const e = EX[cur], id = cur, h = P.startToday(S, id, e, today(), recOpt()), ss = setsOf(id);
+  h.checks[i] = !h.checks[i]; P.markDay(S, today()); if (cond()) S.rt[today()] = routineToday();
+  if (h.checks[i]) { S.sess = S.sess || {}; const t = today(), n = Date.now(), o = S.sess[t]; S.sess[t] = o ? { a: Math.min(o.a, n), b: Math.max(o.b, n) } : { a: n, b: n }; }
+  h.done = h.checks.filter(Boolean).length >= ss; save(); renderLogbox();
+  if (!h.checks[i]) return;
+  try { navigator.vibrate && navigator.vibrate(12); } catch (er) { }
+  if (allDoneToday() && !S.ratings[today()]) { stopRest(); setTimeout(openSheet, 500); return; }
+  const left = ss - h.checks.filter(Boolean).length;
+  if (left > 0) startRest(restOf(id, i), `다음 ${Array.from({ length: ss }, (_, k) => k).find(k => !h.checks[k]) + 1}세트`);
+  else showNext(id);
+}
+/* ---------- 세트 바: 운동 화면 아래에 늘 떠 있는 실전 조작(무게 ± · 세트 완료) ---------- */
+function renderSetbar() {
+  let bar = $('#setbar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'setbar'; document.body.appendChild(bar); }
+  const on = screen === 'detail' && cur && EX[cur];
+  document.body.classList.toggle('has-setbar', !!on);
+  if (!on) { bar.classList.remove('on'); return; }
+  const e = EX[cur], h = P.startToday(S, cur, e, today(), recOpt()), ss = setsOf(cur);
+  const next = Array.from({ length: ss }, (_, k) => k).find(k => !h.checks[k]);
+  const dots = Array.from({ length: ss }, (_, k) => `<i class="${h.checks[k] ? 'on' : k === next ? 'cur' : ''}"></i>`).join('');
+  const step = S.step || 2;
+  const load = e.track !== 'weight' ? `<b class="sbL">${e.reps}</b>`
+    : h.w == null ? `<button class="sbW" id="sbFind">무게 적기</button><b class="sbL">× ${h.reps}회</b>`
+    : `<button class="sbPm" id="sbMinus" aria-label="${step}kg 내리기">−</button><b class="sbL"><span id="sbKg">${h.w}</span>kg × ${h.reps}회</b><button class="sbPm" id="sbPlus" aria-label="${step}kg 올리기">+</button>`;
+  bar.innerHTML = next == null
+    ? `<div class="sbInfo"><small>${e.name}</small><b class="sbL">${ss}세트 다 했다네 👏</b></div><button class="sbGo" id="sbNext">다음 운동</button>`
+    : `<div class="sbInfo"><small><span class="sbDots">${dots}</span>${next + 1} / ${ss}세트</small><div class="sbLoad">${load}</div></div><button class="sbGo" id="sbCk" aria-label="${next + 1}세트 완료">✓<span>${next + 1}세트 완료</span></button>`;
+  bar.classList.add('on');
+  const setW = v => { h.w = Math.max(0, Math.round(v * 10) / 10); S.ex[cur].w = h.w; save(); renderLogbox(); };
+  if ($('#sbMinus')) $('#sbMinus').onclick = () => setW(h.w - step);
+  if ($('#sbPlus')) $('#sbPlus').onclick = () => setW(h.w + step);
+  if ($('#sbFind')) $('#sbFind').onclick = () => { $('#logbox').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#wIn') && $('#wIn').focus(), 400); };
+  if ($('#sbCk')) $('#sbCk').onclick = () => checkSet(next);
+  if ($('#sbNext')) $('#sbNext').onclick = () => { const nx = trackables().find(k => k !== cur && !isDone(k)); if (nx) openEx(nx); else show('today'); };
+}
 function renderLogbox() {
   const e = EX[cur], id = cur, h = P.startToday(S, id, e, today(), recOpt()), ss = setsOf(id);
   $('#dSub').textContent = subLine();
@@ -286,16 +325,8 @@ function renderLogbox() {
   $('#logbox').querySelectorAll('.setpick button').forEach(b => b.onclick = () => { S.plus = S.plus || {}; S.plus[today()] = b.dataset.p === '1'; save(); renderLogbox(); });
   const wIn = $('#wIn');
   if (wIn) wIn.onchange = () => { const v = parseFloat(wIn.value); h.w = isNaN(v) ? null : v; S.ex[id].w = h.w; save(); renderLogbox(); };
-  $$('#logbox .ck').forEach(b => b.onclick = () => {
-    const i = +b.dataset.i; h.checks[i] = !h.checks[i]; P.markDay(S, today()); if (cond()) S.rt[today()] = routineToday();
-    if (h.checks[i]) { S.sess = S.sess || {}; const t = today(), n = Date.now(), o = S.sess[t]; S.sess[t] = o ? { a: Math.min(o.a, n), b: Math.max(o.b, n) } : { a: n, b: n }; }
-    h.done = h.checks.filter(Boolean).length >= ss; save(); renderLogbox();
-    if (!h.checks[i]) return;
-    if (allDoneToday() && !S.ratings[today()]) { stopRest(); setTimeout(openSheet, 500); return; }
-    const left = ss - h.checks.filter(Boolean).length;
-    if (left > 0) startRest(restOf(id, i), `다음 ${Array.from({ length: ss }, (_, k) => k).find(k => !h.checks[k]) + 1}세트`);
-    else showNext(id);
-  });
+  $$('#logbox .ck').forEach(b => b.onclick = () => checkSet(+b.dataset.i));
+  renderSetbar();
   rxBox();
 }
 function rxBox() {
@@ -311,8 +342,8 @@ const REST_BIG = ['squat', 'smsquat', 'boxsq', 'rdl', 'smrdl', 'legpress', 'hipt
 const restOf = (id, i) => { const e = EX[id]; if (e.rest) return e.rest; if (e.track !== 'weight') return 30;
   const base = REST_BIG.includes(id) ? 120 : REST_SMALL.includes(id) ? 60 : 90; return base + (cond() === 'fresh' && plus() && i >= 2 ? 30 : 0); };
 let rEnd = 0, rTot = 0, rT = null;
-function restUI(html) { let el = $('#rest'); if (!el) { el = document.createElement('div'); el.id = 'rest'; document.body.appendChild(el); } el.innerHTML = html; el.classList.add('on'); return el; }
-function stopRest() { clearInterval(rT); rT = null; const el = $('#rest'); if (el) el.classList.remove('on'); }
+function restUI(html) { let el = $('#rest'); if (!el) { el = document.createElement('div'); el.id = 'rest'; document.body.appendChild(el); } el.innerHTML = html; el.classList.add('on'); document.body.classList.add('resting'); return el; }
+function stopRest() { clearInterval(rT); rT = null; const el = $('#rest'); if (el) el.classList.remove('on'); document.body.classList.remove('resting'); }
 function startRest(sec, nextLbl) {
   clearInterval(rT); rTot = sec; rEnd = Date.now() + sec * 1000;
   const el = restUI(`<svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/><circle class="pg" cx="22" cy="22" r="19"/></svg><div class="rtx"><small>숨 고르기 · ${nextLbl}</small><b id="rTm">${mmss(sec)}</b></div><button id="rAdd">+30초</button><button id="rSkip" class="sk">건너뛰기</button>`);
@@ -443,8 +474,106 @@ function renderDaySum() {
   const bw = $('#bwIn'); if (bw) bw.onchange = () => { const v = parseFloat(bw.value); if (v > 25 && v < 250) { S.bw = v; save(); renderDaySum(); } };
   requestAnimationFrame(() => requestAnimationFrame(() => $$('#daySum .fg').forEach(c => c.style.strokeDashoffset = c.dataset.off)));
 }
+/* ---------- 성장 기록: 주간 운동 일수 · 운동별 무게 변화 ---------- */
+const svgTip = (svg, x, y, txt) => {   // 탭한 막대·점 위에 값 말풍선
+  svg.querySelector('.tip')?.remove();
+  const w = txt.length * 6.4 + 14, g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'tip');
+  const bx = Math.min(Math.max(x - w / 2, 0), 320 - w);
+  g.innerHTML = `<rect class="tipbox" x="${bx}" y="${y - 26}" width="${w}" height="20" rx="6"/><text class="tiptx" x="${bx + w / 2}" y="${y - 12}" text-anchor="middle">${txt}</text>`;
+  svg.appendChild(g); clearTimeout(svgTip.t); svgTip.t = setTimeout(() => g.remove(), 2500);
+};
+let growPer = 'w';
+const PER = { w: '주', m: '월', y: '년', all: '전체' };
+// 날짜별 세트 수·들어 올린 무게(kg) 모으기
+function dayStats() {
+  const m = {};
+  for (const id in S.ex) for (const h of S.ex[id].hist) {
+    const n = h.checks.filter(Boolean).length; if (!n) continue;
+    const o = m[h.d] || (m[h.d] = { sets: 0, vol: 0 }); o.sets += n;
+    if (h.w != null && EX[id] && EX[id].track === 'weight') o.vol += h.w * (h.reps || 0) * n;
+  }
+  for (const d of S.days) m[d] = m[d] || { sets: 0, vol: 0 };
+  return m;
+}
+// 기간 → 시작일과 막대 묶음(일·주·월)
+function periodRange(per) {
+  const t = new Date(today() + 'T00:00'), add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const first = [...S.days].sort()[0] || today();
+  if (per === 'w') return { from: P.ymd(add(t, -6)), unit: 'd', n: 7 };
+  if (per === 'm') return { from: P.ymd(add(t, -29)), unit: 'd', n: 30 };
+  if (per === 'y') return { from: P.ymd(new Date(t.getFullYear(), t.getMonth() - 11, 1)), unit: 'mo', n: 12 };
+  const span = P.daysBetween(first, today());   // 전체: 기간 길이에 맞춰 일·주·월로
+  if (span < 14) return { from: first, unit: 'd', n: span + 1 };
+  if (span < 120) { const f = new Date(first + 'T00:00'); const mon = add(f, -((f.getDay() + 6) % 7)); return { from: P.ymd(mon), unit: 'wk', n: Math.floor(P.daysBetween(P.ymd(mon), today()) / 7) + 1 }; }
+  const f = new Date(first + 'T00:00'); return { from: P.ymd(new Date(f.getFullYear(), f.getMonth(), 1)), unit: 'mo', n: (t.getFullYear() - f.getFullYear()) * 12 + t.getMonth() - f.getMonth() + 1 };
+}
+function buckets(rg, ds) {
+  const out = [], start = new Date(rg.from + 'T00:00'), WD = '일월화수목금토';
+  for (let i = 0; i < rg.n; i++) {
+    let a, b, lbl;
+    if (rg.unit === 'd') { a = new Date(start); a.setDate(start.getDate() + i); b = a; lbl = rg.n <= 7 ? WD[a.getDay()] : (a.getMonth() + 1) + '/' + a.getDate(); }
+    else if (rg.unit === 'wk') { a = new Date(start); a.setDate(start.getDate() + 7 * i); b = new Date(a); b.setDate(a.getDate() + 6); lbl = (a.getMonth() + 1) + '/' + a.getDate(); }
+    else { a = new Date(start.getFullYear(), start.getMonth() + i, 1); b = new Date(a.getFullYear(), a.getMonth() + 1, 0); lbl = (a.getMonth() + 1) + '월'; }
+    const A = P.ymd(a), B = P.ymd(b); let sets = 0, days = 0, vol = 0;
+    for (const d in ds) if (d >= A && d <= B) { sets += ds[d].sets; vol += ds[d].vol; days++; }
+    out.push({ A, B, lbl, sets, days, vol });
+  }
+  return out;
+}
+function renderGrowWeek() {
+  const box = $('#growWeek'); if (!box) return;
+  const ds = dayStats(), rg = periodRange(growPer), bs = buckets(rg, ds);
+  const daily = rg.unit === 'd', val = b => daily ? b.sets : b.days, unitTx = daily ? '세트' : '일';
+  const inR = Object.keys(ds).filter(d => d >= rg.from && d <= today());
+  const totDays = inR.length, totSets = inR.reduce((s, d) => s + ds[d].sets, 0), totVol = Math.round(inR.reduce((s, d) => s + ds[d].vol, 0));
+  const seg = `<div class="seg pseg">${Object.entries(PER).map(([k, v]) => `<button data-k="${k}" class="${growPer === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+  const per = growPer === 'all' ? `${rg.from.slice(2).replace(/-/g, '.')} 시작부터` : { w: '최근 7일', m: '최근 30일', y: '최근 12개월' }[growPer];
+  const sum = `<div class="gsum"><div><b>${totDays}</b><span>운동한 날</span></div><div><b>${totSets}</b><span>완료 세트</span></div><div><b>${totVol >= 10000 ? (totVol / 1000).toFixed(1) + 't' : totVol.toLocaleString() + 'kg'}</b><span>들어 올린 무게</span></div></div>`;
+  const W = 320, H = 130, top = 14, bot = 22, maxY = Math.max(daily ? 6 : 4, ...bs.map(val)), y = v => top + (H - top - bot) * (1 - v / maxY);
+  const slot = W / bs.length, bw = Math.max(3, Math.min(22, slot * .62)), lblEvery = Math.ceil(bs.length / 7);
+  let g = `<line class="gl" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/><line class="gl" x1="0" x2="${W}" y1="${y(maxY)}" y2="${y(maxY)}"/><text class="ax" x="${W}" y="${y(maxY) - 4}" text-anchor="end">${maxY}${unitTx}</text>`;
+  if (!daily && rg.unit === 'wk') g += `<line class="goal" x1="0" x2="${W}" y1="${y(3)}" y2="${y(3)}"/><text class="ax" x="0" y="${y(3) - 4}">목표 주 3일</text>`;
+  bs.forEach((b, i) => {
+    const v = val(b), x = i * slot + (slot - bw) / 2, h = y(0) - y(v), r = Math.min(bw / 2, 4, h / 2), last = i === bs.length - 1;
+    if (v) g += `<path class="bar ${last ? '' : 'dim'}" d="M${x},${y(0)} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + bw - r} Q${x + bw},${y(v)} ${x + bw},${y(v) + r} V${y(0)} Z"/>`;
+    if ((i % lblEvery === 0 && bs.length - 1 - i >= lblEvery) || last) g += `<text class="ax" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${last && growPer !== 'all' ? (daily ? '오늘' : rg.unit === 'mo' ? '이번 달' : '이번 주') : b.lbl}</text>`;
+    g += `<rect class="hit" data-i="${i}" x="${i * slot}" y="0" width="${slot}" height="${H}"/>`;
+  });
+  const title = daily ? '하루 세트 수' : rg.unit === 'wk' ? '주별 운동한 날' : '월별 운동한 날';
+  box.innerHTML = `${seg}<div class="gh"><b>${title}</b><span>${per}</span></div>${sum}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}: ${bs.map(b => b.lbl + ' ' + val(b) + unitTx).join(', ')}">${g}</svg>`;
+  const svg = box.querySelector('svg');
+  box.querySelectorAll('.hit').forEach(r => r.onclick = () => { const i = +r.dataset.i, b = bs[i]; svgTip(svg, i * slot + slot / 2, y(val(b)), daily ? `${b.A.slice(5).replace('-', '/')} · ${b.sets}세트` : `${b.lbl}${rg.unit === 'wk' ? ' 주' : ''} · ${b.days}일 · ${b.sets}세트`); });
+  box.querySelectorAll('.pseg button').forEach(b => b.onclick = () => { growPer = b.dataset.k; renderGrowWeek(); renderGrowEx(); });
+}
+let growPick = null;
+function renderGrowEx() {
+  const box = $('#growEx'); if (!box) return;
+  const series = {};
+  for (const id in S.ex) { if (!EX[id] || EX[id].track !== 'weight') continue; const pts = S.ex[id].hist.filter(h => h.w != null && h.checks.some(Boolean)).map(h => ({ d: h.d, w: h.w, r: h.reps })); if (pts.length) series[id] = pts.sort((a, b) => a.d.localeCompare(b.d)); }
+  const ids = Object.keys(series).sort((a, b) => series[b].length - series[a].length);
+  if (!ids.length) { box.innerHTML = `<div class="gh"><b>운동별 무게 변화</b></div><p class="empty">무게를 적고 세트를 체크하면, 운동마다 무게가 어떻게 늘었는지 산타가 여기에 그려 주겠네.</p>`; return; }
+  if (!growPick || !series[growPick]) growPick = ids[0];
+  const from = periodRange(growPer).from, inP = series[growPick].filter(p => p.d >= from), pts = (inP.length ? inP : series[growPick].slice(-1)).slice(-150), first = pts[0], last = pts[pts.length - 1], best = Math.max(...pts.map(p => p.w)), diff = Math.round((last.w - first.w) * 10) / 10;
+  const chips = `<div class="chips">${ids.map(id => `<button data-id="${id}" class="${id === growPick ? 'on' : ''}">${EX[id].name}</button>`).join('')}</div>`;
+  const head = `<div class="gh"><b>운동별 무게 변화</b><span>${{ w: '최근 7일', m: '최근 30일', y: '최근 12개월', all: '시작부터' }[growPer]} · ${pts.length}번</span></div>${chips}<p class="gs">${growPer === 'all' ? '처음' : '이 기간 처음'} <b>${first.w}kg</b> → 지금 <b>${last.w}kg</b>${diff > 0 ? ` · <b>+${diff}kg</b> 늘었다네` : diff < 0 ? ` · 자세를 다지는 중이라네` : ''} · 최고 <b>${best}kg</b></p>`;
+  if (pts.length < 2) { box.innerHTML = head + `<p class="empty">한 번 더 적으면 그래프가 그려진다네.</p>`; bindChips(); return; }
+  const W = 320, H = 130, top = 16, bot = 22, l = 4, r = 4, ws = pts.map(p => p.w), lo = Math.min(...ws), hi = Math.max(...ws), pad = Math.max(1, (hi - lo) * .25);
+  const y = v => top + (H - top - bot) * (1 - (v - (lo - pad)) / ((hi + pad) - (lo - pad))), x = i => l + (W - l - r) * (i / (pts.length - 1));
+  let g = `<line class="gl" x1="0" x2="${W}" y1="${y(hi)}" y2="${y(hi)}"/><text class="ax" x="0" y="${y(hi) - 4}">${hi}kg</text>`;
+  if (lo !== hi) g += `<line class="gl" x1="0" x2="${W}" y1="${y(lo)}" y2="${y(lo)}"/><text class="ax" x="0" y="${y(lo) + 12}">${lo}kg</text>`;
+  g += `<path class="ln" d="${pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(p.w).toFixed(1)).join(' ')}"/>`;
+  pts.forEach((p, i) => { if (pts.length <= 16 || i === pts.length - 1) g += `<circle class="dot" cx="${x(i)}" cy="${y(p.w)}" r="${i === pts.length - 1 ? 5 : 3.5}"/>`; });
+  g += `<text class="vl" x="${x(pts.length - 1)}" y="${y(last.w) - 10}" text-anchor="end">${last.w}kg</text>`;
+  g += `<text class="ax" x="${x(0)}" y="${H - 6}">${pts[0].d.slice(5).replace('-', '/')}</text><text class="ax" x="${x(pts.length - 1)}" y="${H - 6}" text-anchor="end">${last.d.slice(5).replace('-', '/')}</text>`;
+  const hw = (W - l - r) / (pts.length - 1); pts.forEach((p, i) => { g += `<rect class="hit" data-i="${i}" x="${x(i) - hw / 2}" y="0" width="${hw}" height="${H}"/>`; });
+  box.innerHTML = head + `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${EX[growPick].name} 무게 변화: ${pts.map(p => p.d.slice(5) + ' ' + p.w + 'kg').join(', ')}">${g}</svg>`;
+  const svg = box.querySelector('svg');
+  box.querySelectorAll('.hit').forEach(h => h.onclick = () => { const i = +h.dataset.i, p = pts[i]; svgTip(svg, x(i), y(p.w) - 4, `${p.d.slice(5).replace('-', '/')} · ${p.w}kg × ${p.r}회`); });
+  bindChips();
+  function bindChips() { box.querySelectorAll('.chips button').forEach(b => b.onclick = () => { growPick = b.dataset.id; renderGrowEx(); }); }
+}
 function renderLog() {
-  header(); renderDaySum();
+  header(); renderDaySum(); renderGrowWeek(); renderGrowEx();
   const t = today(), wk = S.days.filter(d => { const g = P.daysBetween(d, t); return g >= 0 && g < 7; }).length;
   let sets = 0; for (const id in S.ex) for (const h of S.ex[id].hist) sets += h.checks.filter(Boolean).length;
   const sq = S.ex.squat ? Math.max(0, ...S.ex.squat.hist.filter(h => h.done && h.w).map(h => h.w)) : 0;
