@@ -253,7 +253,7 @@ function initGate() {
 initGate();
 /* ---------- 로그인(구글·카카오) + 기록 저장: 그랑서울 전용 Supabase 프로젝트의 santa_state 표 ---------- */
 const SB_URL = 'https://wdpyntalpjjtrjfkjvuq.supabase.co', SB_KEY = 'sb_publishable_Qudn21bm3LsoKPMmKX6Qlg_b8_6UFFi';   // 그랑서울 전용 Supabase(gran-seoul-fitness · santa-workout)
-const SSO_READY = /^localhost$|^127\./.test(location.hostname);   // Supabase에 이 사이트 주소(Redirect URL)를 등록하면 true로 바꿔 회원에게 열기
+const SSO_READY = /(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname);   // Supabase에 이 사이트 주소(Redirect URL)를 등록하면 true로 바꿔 회원에게 열기
 const CLOUD_OK = SSO_READY;   // 관리자 미리보기(claude.ai)에서는 로그인 숨김
 var sb = null, sbUser = null, pushT = null;
 async function sbInit() {
@@ -284,7 +284,8 @@ function pushCloud(now) {
     sb.from('santa_state').upsert({ user_id: sbUser.id, data: d, updated_at: new Date().toISOString() }).then(r => { if (r.error) console.warn('save failed', r.error.message); }); }, now ? 0 : 1500);
 }
 const login = p => sb && sb.auth.signInWithOAuth({ provider: p, options: { redirectTo: location.origin + location.pathname } });
-const ssoBtns = () => `<button class="sso g" data-p="google"><i>G</i>구글로 로그인</button><button class="sso k" data-p="kakao"><i>💬</i>카카오로 로그인</button>`;
+const SSO_P = ['kakao'];   // 구글은 설정이 끝나면 'google' 추가
+const ssoBtns = () => (SSO_P.includes('google') ? `<button class="sso g" data-p="google"><i>G</i>구글로 로그인</button>` : '') + `<button class="sso k" data-p="kakao"><i>💬</i>카카오로 로그인</button>`;
 function renderAcct() {
   const on = CLOUD_OK && sb, el = $('#acct'), ban = $('#saveBan'), gs = $('#gSso');
   if (gs) { gs.hidden = !on; gs.innerHTML = on ? `<p>폰을 바꿨거나 이미 코드를 넣었다면</p><div>${ssoBtns()}</div>` : ''; }
