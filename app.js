@@ -251,8 +251,8 @@ function initGate() {
   };
 }
 initGate();
-/* ---------- 로그인(구글·카카오) + 기록 저장: 4WEEKS와 같은 Supabase 프로젝트, 산타 전용 표(santa_state)에 따로 저장 ---------- */
-const SB_URL = 'https://ogyrrymgdviqbxnsjrpw.supabase.co', SB_KEY = 'sb_publishable_IPkxouOHtyTU4oG_HHvv2A_fhVl3ZMJ';
+/* ---------- 로그인(구글·카카오) + 기록 저장: 그랑서울 전용 Supabase 프로젝트의 santa_state 표 ---------- */
+const SB_URL = 'https://wdpyntalpjjtrjfkjvuq.supabase.co', SB_KEY = 'sb_publishable_Qudn21bm3LsoKPMmKX6Qlg_b8_6UFFi';   // 그랑서울 전용 Supabase(gran-seoul-fitness · santa-workout)
 const SSO_READY = /^localhost$|^127\./.test(location.hostname);   // Supabase에 이 사이트 주소(Redirect URL)를 등록하면 true로 바꿔 회원에게 열기
 const CLOUD_OK = SSO_READY;   // 관리자 미리보기(claude.ai)에서는 로그인 숨김
 var sb = null, sbUser = null, pushT = null;
