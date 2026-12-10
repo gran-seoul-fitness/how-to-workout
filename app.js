@@ -18,13 +18,47 @@ const week = () => P.weekOf(S, today());
 const W = () => WEEKS[week() - 1];
 const cond = () => S.cond[today()];
 const plus = () => !!(S.plus || {})[today()];   // 쌩쌩해요: 기본 3세트, 강도 높이기 → 4세트
-const setsOf = id => EX[id].track !== 'weight' ? (EX[id].sets || 1) : cond() === 'fresh' ? 3 + (plus() ? 1 : 0) : Math.max(1, W().sets - (cond() === 'normal' ? 1 : 0));
+/* ---------- 코스(입문·기초·다지기): 처음 질문으로 정하고, 기록 탭에서 언제든 바꿔요 ---------- */
+const LEVELS = { 1: { em: '🌱', name: '입문', pace: 'slow', d: '기구와 맨몸 위주로 하루 4가지, 2세트부터 시작한다네. 무게보다 자세를 먼저 익히고, 덤벨·스미스로 하는 기술 동작은 3주차부터 꺼내 주겠네.' },
+  2: { em: '🌿', name: '기초', pace: 'auto', d: '전신 위주로 하루 5가지, 1주차 2세트 → 2주차부터 3세트라네. 깔끔하게 해내면 조금씩 올려 주겠네.' },
+  3: { em: '🌳', name: '다지기', pace: 'fast', d: '상체·하체를 번갈아 하루 6가지, 첫 주부터 3세트라네. 케이블·덤벨 보조 운동까지 넣고, 해내는 대로 바로 올려 주겠네.' } };
+const lv = () => S.level || 2;
+const goal = () => S.goal || 3;
+const LV1_SUB = { rdl: 'hipthrust', smrdl: 'hipthrust', goodam: 'backext', rlunge: 'legpress', smsplit: 'legpress', dbbench: 'chest', smbench: 'chest', dbrow1: 'row', smrow: 'row', aspull: 'latpd' };   // 입문 1~2주차: 기술 동작 → 기구
+const PAIN = { back: { n: '허리', sub: { rdl: 'hipthrust', smrdl: 'hipthrust', goodam: 'birddog', backext: 'birddog', smrow: 'row', dbrow1: 'row', squat: 'legpress', smsquat: 'legpress' } },
+  knee: { n: '무릎', sub: { rlunge: 'hipthrust', smsplit: 'hipthrust', squat: 'boxsq', smsquat: 'boxsq', lext: 'lcurl' } },
+  shoulder: { n: '어깨', sub: { dbsp: 'facepull', smsp: 'facepull', dboh: 'cpush', dbbench: 'chest', smbench: 'chest', inclpush: 'chest', aspull: 'latpd', clat: 'facepull' } } };
+const jong = w => { const m = String(w).replace(/[^가-힣]/g, ''), c = m.charCodeAt(m.length - 1) - 0xAC00; return c >= 0 ? c % 28 : 0; };   // 받침 번호(0 = 없음)
+const iga = w => w + (jong(w) ? '이' : '가'), euro = w => w + (jong(w) && jong(w) !== 8 ? '으로' : '로');
+let lastSubs = [];   // 오늘 바뀐 운동(안내 문구용)
+function itemsOf(rk) {   // 오늘 할 운동: 루틴 + 코스 + 불편한 곳에 맞춰
+  const R = ROUTINES[rk]; if (!R) return { items: [], extra: [] };
+  let items = R.items.map(r => r[0]).filter(k => EX[k]), extra = (R.extra || []).filter(k => EX[k]); const subs = [];
+  if (rk !== 'easy') {
+    const swap = (map, why) => { items = items.map(k => { const to = map[k]; if (to && EX[to]) { subs.push([k, to, why]); return to; } return k; }); extra = extra.filter(k => !map[k]); };
+    if (lv() === 1 && week() <= 2) swap(LV1_SUB, 'lv');
+    for (const p of S.pain || []) if (PAIN[p]) swap(PAIN[p].sub, p);
+    items = items.filter((k, i) => items.indexOf(k) === i);
+    if (lv() === 1 && items.length > 4) items.splice(3, 1);
+    if (lv() === 3 && extra.length) { const x = extra.find(k => !items.includes(k)); if (x) { items.push(x); extra = extra.filter(k => k !== x); } }
+    extra = extra.filter(k => !items.includes(k));
+  }
+  lastSubs = subs; return { items, extra };
+}
+const setsOf = id => { if (EX[id].track !== 'weight') return EX[id].sets || 1;
+  const base = lv() === 1 ? (week() <= 2 ? 2 : 3) : lv() === 3 ? 3 : W().sets;
+  if (cond() === 'fresh') return (lv() === 1 ? base : 3) + (plus() ? 1 : 0);
+  return Math.max(1, base - (cond() === 'normal' ? 1 : 0)); };
 const recOpt = () => ({ noUp: cond() === 'normal' });
 const todayHist = id => S.ex[id] && S.ex[id].hist.find(h => h.d === today());
 const doneCount = id => { const h = todayHist(id); return h ? h.checks.filter(Boolean).length : 0; };
 const isDone = id => doneCount(id) >= setsOf(id);
 const OLD_RT = { squat: 'fullA', hinge: 'fullB' };   // 예전 기록 호환
-function focusToday() { return (S.fPick && S.fPick[today()]) || S.focusPref || 'full'; }
+function focusToday() {
+  if (S.fPick && S.fPick[today()]) return S.fPick[today()];
+  if (lv() === 3 && !S.focusUser) { const last = Object.keys(S.rt).filter(d => d < today()).sort().map(d => ROUTINES[S.rt[d]] && ROUTINES[S.rt[d]].f).filter(f => f === 'upper' || f === 'lower').pop(); return last === 'upper' ? 'lower' : 'upper'; }   // 다지기: 상체·하체 번갈아
+  return S.focusPref || 'full';
+}
 function nextOf(f) {   // 같은 초점에서 지난번에 A를 했으면 B, 아니면 A
   const past = Object.keys(S.rt).filter(d => d < today()).sort().map(d => OLD_RT[S.rt[d]] || S.rt[d]).filter(k => ROUTINES[k] && ROUTINES[k].f === f);
   const l = past[past.length - 1]; return l === f + 'A' ? f + 'B' : f + 'A';
@@ -37,9 +71,63 @@ function header() {
   $('#memo').textContent = W().memo;
 }
 
+function setLevel(k) { S.level = k; S.pace = LEVELS[k].pace; delete S.focusUser; save(); }
+
+/* ---------- 처음 질문: 경험을 물어 코스(입문·기초·다지기) 정하기 ---------- */
+const ONB = [
+  { k: 'exp', q: '헬스장에서 운동해 본 적 있나?', sub: '해 본 만큼 골라 주게. 정답은 없다네.', o: [['🐣', '거의 없어요', '처음이거나 몇 번 가 본 정도', 0], ['🙂', '3개월 안쪽', '띄엄띄엄 해 봤어요', 1], ['💪', '3개월 넘게 꾸준히', '주 2번 이상 다녔어요', 2]] },
+  { k: 'mach', q: '랫 풀다운·레그 프레스 같은 기구, 혼자 맞출 수 있나?', sub: '의자 높이, 무게 핀 꽂기 같은 것 말이라네.', o: [['🤔', '처음 봐요', '어떻게 앉는지도 몰라요', 0], ['👌', '해 본 적 있어요', '물어보면서 해 봤어요', 1], ['🛠️', '익숙해요', '혼자 다 맞춰요', 2]] },
+  { k: 'sq', q: '맨몸 스쿼트 15번은 어떤가?', sub: '의자에 앉았다 일어나듯, 지금 떠올려 보게.', o: [['😮‍💨', '힘들어요', '10번 넘으면 버거워요', 0], ['😊', '할 만해요', '15번은 돼요', 1], ['😎', '쉬워요', '20번도 거뜬해요', 2]] },
+  { k: 'days', q: '일주일에 며칠 올 수 있나?', sub: '목표 일수에 맞춰 기록 링을 채워 주겠네.', o: [['📅', '2일', '', 2], ['📅', '3일', '가장 추천', 3], ['📅', '4일', '', 4]] },
+  { k: 'pain', multi: 1, q: '요즘 불편한 곳이 있나?', sub: '여러 개 골라도 된다네. 고른 곳에 부담이 큰 운동은 덜 부담되는 운동으로 바꿔 주겠네.', o: [['🙆', '없어요', '', ''], ['🩹', '허리', '', 'back'], ['🩹', '무릎', '', 'knee'], ['🩹', '어깨', '', 'shoulder']] }
+];
+let onbStep = 0; const onbA = {};
+const needOnb = () => !S.level && !S.onbSkip;
+function enterApp() { $('#cover').classList.add('hide'); if (needOnb()) openOnb(); else boot(); }
+function openOnb() { onbStep = 0; $('#onb').hidden = false; renderOnb(); }
+function closeOnb() { $('#onb').hidden = true; boot(); renderToday(); }
+function renderOnb() {
+  const n = ONB.length, done = onbStep >= n;
+  $('#onbDots').innerHTML = Array.from({ length: n + 1 }, (_, i) => `<i class="${i === onbStep ? 'on' : i < onbStep ? 'done' : ''}"></i>`).join('');
+  $('#onbSkip').hidden = done;
+  if (done) return renderOnbRes();
+  const Q = ONB[onbStep], cur0 = onbA[Q.k];
+  $('#onbBody').innerHTML = `<h2>${Q.q}</h2><p class="q-sub">${Q.sub}</p><div class="onb-opts">${Q.o.map(([em, t, d, v], i) => `<button data-i="${i}" class="${Q.multi ? ((cur0 || []).includes(v) || (v === '' && cur0 && !cur0.length) ? 'on' : '') : cur0 === v ? 'on' : ''}" aria-pressed="false"><span class="em">${em}</span><span><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span></button>`).join('')}</div>` + (Q.multi ? `<button class="onb-next" id="onbNext" ${cur0 ? '' : 'disabled'}>결과 보기</button>` : '');
+  $$('#onbBody .onb-opts button').forEach(b => b.onclick = () => {
+    const v = Q.o[+b.dataset.i][3];
+    if (!Q.multi) { onbA[Q.k] = v; onbStep++; renderOnb(); return; }
+    const a = onbA[Q.k] || []; onbA[Q.k] = v === '' ? [] : a.includes(v) ? a.filter(x => x !== v) : [...a, v]; renderOnb();
+  });
+  if ($('#onbNext')) $('#onbNext').onclick = () => { onbStep++; renderOnb(); };
+}
+function renderOnbRes() {
+  const sc = (onbA.exp || 0) + (onbA.mach || 0) + (onbA.sq || 0), k = sc <= 1 ? 1 : sc >= 5 ? 3 : 2, L = LEVELS[k], pains = onbA.pain || [];
+  $('#onbBody').innerHTML = `<h2>자네에게 맞는 코스를 골랐다네</h2><p class="q-sub">대답을 보고 산타가 정했어요.</p>
+  <div class="onb-res"><div class="lvb"><span>${L.em}</span>${L.name} 코스</div><p>${L.d}</p>
+  ${pains.length ? `<div class="onb-pain">🩹 ${pains.map(p => PAIN[p].n).join('·')}에 부담이 큰 운동은 덜 부담되는 운동으로 바꿔 두겠네. 통증이 계속되면 운동 전에 트레이너나 병원과 먼저 상의하게.</div>` : ''}
+  <ol class="onb-how"><li><b>1</b><span>매일 <b>오늘 컨디션</b>을 고르면 그날 할 운동이 나와요.</span></li><li><b>2</b><span>운동을 누르면 <b>3D 동작</b>과 <b>기구 세팅</b>이 나와요. 세팅부터 맞추게.</span></li><li><b>3</b><span>한 세트 끝날 때마다 아래 <b>✓ 세트 완료</b>를 누르면, 쉬는 시간을 재 주겠네.</span></li></ol>
+  <p class="onb-note">코스·운동 날짜·불편한 곳은 <b>기록 → 나에게 맞추기</b>에서 언제든 바꿀 수 있어요. 첫 주가 지나면 산타가 한 번 더 물어볼게요.</p></div>
+  <button class="onb-next" id="onbGo">비법서 시작하기</button>`;
+  $('#onbGo').onclick = () => { setLevel(k); S.goal = onbA.days || 3; S.pain = pains; S.lvAt = today(); save(); closeOnb(); };
+}
+$('#onbSkip').onclick = () => { S.onbSkip = 1; save(); closeOnb(); };
+
+/* 첫 주가 지나면 한 번 묻기: 코스가 맞았는지 */
+function renderLvAsk() {
+  const box = $('#lvAsk'); if (!box) return;
+  if (S.lvMsg) { box.innerHTML = `<div class="lvask"><button class="x" id="lvX" aria-label="닫기">✕</button><b>🎅 ${S.lvMsg}</b><p>기록 → 나에게 맞추기에서 언제든 다시 바꿀 수 있다네.</p></div>`; $('#lvX').onclick = () => { delete S.lvMsg; save(); renderLvAsk(); }; return; }
+  if (!S.level || S.lvChk || week() < 2 || !S.days.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="lvask"><b>🎅 첫 주는 어땠나?</b><p>지금은 <b>${LEVELS[lv()].em} ${LEVELS[lv()].name} 코스</b>라네. 대답에 맞춰 둘째 주부터 조절해 주겠네.</p><div class="row"><button data-d="1">너무 쉬웠다</button><button data-d="0">딱 좋았다</button><button data-d="-1">힘들었다</button></div></div>`;
+  box.querySelectorAll('button[data-d]').forEach(b => b.onclick = () => {
+    const d = +b.dataset.d, k = Math.min(3, Math.max(1, lv() + d)); S.lvChk = 1;
+    S.lvMsg = k !== lv() ? `${LEVELS[k].em} ${LEVELS[k].name} 코스로 바꿨다네.` : d ? `이미 ${LEVELS[k].name} 코스라 그대로 두겠네.` : '좋다네, 지금 코스 그대로 가세.';
+    if (k !== lv()) setLevel(k); save(); renderToday();
+  });
+}
+
 /* ---------- 오늘 ---------- */
 function renderToday() {
-  header();
+  header(); renderLvAsk();
   const c = cond();
   $('#conds').innerHTML = Object.entries(CONDS).map(([k, v]) => `<button class="cond ${k === c ? 'on' : ''}" data-c="${k}"><span class="em">${v.em}</span><b>${v.t}</b><span class="lv">${'★'.repeat(v.lv)}<i>${'★'.repeat(3 - v.lv)}</i></span><small>${v.lvT}</small></button>`).join('');
   $$('#conds .cond').forEach(b => b.onclick = () => { S.cond[today()] = b.dataset.c; save(); renderToday(); });
@@ -49,12 +137,14 @@ function renderToday() {
   $('#todayLead').textContent = rk === 'easy' ? '가볍게 걷고 풀어 주는 날 · 약 35분' : (c === 'normal' ? FOCUS[f].name + ' · 한 세트씩 덜어서 · 약 35분' : FOCUS[f].lead);
   const alt = rk === f + 'A' ? f + 'B' : f + 'A';
   $('#rtBar').innerHTML = (rk !== 'easy' ? `<div class="focus">${Object.entries(FOCUS).map(([k, v]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${v.name}</button>`).join('')}</div>` : '') +
-    `<div class="rt"><div class="t"><span style="color:var(--gold)">${'★'.repeat(C.lv)}</span>${R.name}<span class="wk">이번 주 ${thisWeek()}/3회</span></div><p>${R.focus} · ${C.d}</p>` +
+    `<div class="rt"><div class="t"><span style="color:var(--gold)">${'★'.repeat(C.lv)}</span>${R.name}<span class="wk">이번 주 ${thisWeek()}/${goal()}회</span></div><p>${R.focus} · ${C.d}</p>` +
     (rk !== 'easy' ? `<div class="sw2"><button id="altBtn">↻ 다른 구성으로 바꾸기</button><button id="mapBtn">부위별로 고르기 →</button></div>` : '') + '</div>';
-  $$('#rtBar .focus button').forEach(b => b.onclick = () => { S.fPick = S.fPick || {}; S.fPick[today()] = b.dataset.f; S.focusPref = b.dataset.f; save(); renderToday(); });
+  $$('#rtBar .focus button').forEach(b => b.onclick = () => { S.fPick = S.fPick || {}; S.fPick[today()] = b.dataset.f; S.focusPref = b.dataset.f; S.focusUser = 1; save(); renderToday(); });
   if ($('#altBtn')) $('#altBtn').onclick = () => { S.rtPick = S.rtPick || {}; S.rtPick[today()] = alt; save(); renderToday(); };
   if ($('#mapBtn')) $('#mapBtn').onclick = () => show('map');
-  $('#list').innerHTML = R.items.map((row, i) => exRow(row, i)).join('') + (R.extra && c === 'fresh' ? `<div class="xtra"><b>＋ 여유 있으면 (선택)</b><span>안 해도 오늘 운동은 완료돼요</span></div>` + R.extra.map((k, i) => exRow([k], R.items.length + i)).join('') : '');
+  const IT = itemsOf(rk), why = lastSubs.filter(x => x[2] !== 'lv');
+  const pn = why.length ? `<div class="painnote">🩹 ${iga([...new Set(why.map(x => PAIN[x[2]].n))].join('·'))} 불편하다고 해서 ${why.map(x => `<b>${EX[x[0]].name}</b> 대신 <b>${euro(EX[x[1]].name)}</b>`).join(', ')} 바꿨다네. 통증이 계속되면 운동 전에 트레이너나 병원과 먼저 상의하게.</div>` : '';
+  $('#list').innerHTML = pn + IT.items.map((k, i) => exRow([k], i)).join('') + (IT.extra.length && c === 'fresh' ? `<div class="xtra"><b>＋ 여유 있으면 (선택)</b><span>안 해도 오늘 운동은 완료돼요</span></div>` + IT.extra.map((k, i) => exRow([k], IT.items.length + i)).join('') : '');
   bindEx($('#list'));
 }
 function exRow([k, meta, mus], i) {
@@ -84,12 +174,12 @@ function show(s, noWarp) {
   if (s === 'map') boot().then(e => { $('#mapView .loading')?.remove(); e.mount($('#mapView'), 'map'); setRot($('#mapView'), false); e.setView($('#mapView .chip.on').dataset.mv); const G = GROUPS.find(x => x.k === selG); if (G && !sel) e.setSel(G.mus); }); if (s === 'map') renderGrp();
   if (s === 'detail' && !EX[cur].guide) boot().then(e => { $('#exView .loading')?.remove(); e.mount($('#exView'), 'ex'); setRot($('#exView'), false); if (e.S.ex !== cur || e.S.mode !== 'ex' || !e.__seen) { e.setEx(cur); e.setView(EX[cur].view || 'side'); e.__seen = true; } if ((S.grip || {})[cur]) e.setGrip(S.grip[cur]); e.setMistake(false); $('#mBtn').classList.remove('on'); $('#mcue').classList.remove('on'); syncChips(); });
   if (s === 'log') renderLog();
-  renderSetbar();
+  renderSetbar(); if (s === 'detail') requestAnimationFrame(fitViewer);
   window.scrollTo(0, 0);
 }
 $$('#tabs button').forEach(b => b.onclick = () => show(b.dataset.s));
 $('#backBtn').onclick = () => show('today');
-$('#open').onclick = () => { $('#cover').classList.add('hide'); boot(); };
+$('#open').onclick = enterApp;
 /* ---------- 교환 코드: 12월 챌린지에서 받은 코드로 처음 한 번만 열기(처음 연 휴대폰에 묶임) ---------- */
 const SANTA_API = 'https://script.google.com/macros/s/AKfycbwJ0iPLXn4fdekuz0tzj2RKMudeb2A9xVcnHEP6Vkmj2MCZS8dLU33nyo7Qefb17Rc/exec';   // Apps Script 웹 앱 주소(배포 후 넣기). 비어 있으면 코드 없이 열림(미리보기용)
 const KEY_LS = 'santaKey';
@@ -110,7 +200,7 @@ function initGate() {
     try {
       const call = async () => { const res = await fetch(SANTA_API, { method: 'POST', body: JSON.stringify({ action: 'activate', code, device: devId() }) }); const t = await res.text(); try { return JSON.parse(t); } catch (e) { throw new Error('응답이 JSON이 아님: ' + res.status + ' ' + t.slice(0, 120)); } };
       let r; for (let k = 0; ; k++) { try { r = await call(); break; } catch (e) { console.warn('[santa] activate 실패', k + 1, e); if (k >= 2) throw e; await new Promise(z => setTimeout(z, 900 * (k + 1))); } }
-      if (r.ok) { localStorage.setItem(KEY_LS, code); msg.className = 'gmsg ok'; msg.textContent = '봉인이 풀렸다네!'; setTimeout(() => { $('#cover').classList.add('hide'); boot(); }, 600); }
+      if (r.ok) { localStorage.setItem(KEY_LS, code); msg.className = 'gmsg ok'; msg.textContent = '봉인이 풀렸다네!'; setTimeout(enterApp, 600); }
       else msg.textContent = r.err === 'server' ? '산타의 장부를 못 열었다네. 데스크에 말해 주게.' : r.err === 'used' ? '이미 다른 휴대폰에서 연 코드라네. 휴대폰을 바꿨다면 데스크에 말해 주게.' : '없는 코드라네. 다시 확인해 주게.';
     } catch (e) { msg.textContent = '연결이 불안정하다네. 잠시 뒤 다시 눌러 주게.'; }
     $('#gGo2').disabled = false;
@@ -150,6 +240,7 @@ function openEx(id) {
   $('#s-detail').classList.toggle('guide', !!e.guide); stopGuide();
   if (e.guide) renderGuide(e);
   else { $('#tempo').innerHTML = e.phases.map(() => '<i></i>').join(''); renderHold(id, e); }
+  const first = !(S.ex[id] && S.ex[id].hist.some(h => h.checks.some(Boolean))); $('#setupWrap').open = $('#holdWrap').open = first || lv() === 1;
   $('#setupWrap').hidden = !e.setup; if (e.setup) $('#setupT').textContent = e.setup.title || '머신 세팅';
   $('#setup').innerHTML = e.setup ? `<ol>${e.setup.steps.map(x => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ol>${e.setup.tip ? `<div class="tip">💡 ${e.setup.tip}</div>` : ''}` : '';
   $('#cues').innerHTML = e.cues.map((c, i) => `<div class="cue"><b>${i + 1}</b><span>${c}</span></div>`).join('');
@@ -160,6 +251,16 @@ function openEx(id) {
   if (eng && eng.S.ex !== id) eng.__seen = false;
   save(); renderLogbox(); show('detail');
 }
+/* 3D 화면 높이: 아래 세트 바·메뉴에 '흔한 실수 보기' 버튼이 가리지 않게 화면 높이에 맞춰 */
+function fitViewer() {
+  const v = $('#exView'); if (!v || !cur || EX[cur].guide) return;
+  v.style.height = ''; v.style.aspectRatio = '';
+  const top = v.getBoundingClientRect().top + window.scrollY, w = v.clientWidth, tools = ($('#s-detail .tools') || {}).offsetHeight || 46;
+  const avail = window.innerHeight - top - 92 - 84 - tools - 18, h = Math.round(Math.max(Math.min(w * 1.25, avail), Math.min(w * .78, 300)));
+  if (h < w * 1.25 - 2) { v.style.aspectRatio = 'auto'; v.style.height = h + 'px'; }
+  dispatchEvent(new Event('resize')); tuckSetbar();
+}
+addEventListener('resize', () => { if (screen === 'detail') { clearTimeout(fitViewer.t); fitViewer.t = setTimeout(() => { const v = $('#exView'); if (v && v.style.height && Math.abs(v.offsetHeight - parseFloat(v.style.height)) > 1) fitViewer(); }, 150); } });
 /* 가이드 카드(3D 없이 타이머로): 횡격막 호흡, 인클라인 걷기 */
 let gT = null, gLeft = 0, gRun = false, gBreath = null;
 function stopGuide() { clearInterval(gT); clearTimeout(gBreath); gT = null; gRun = false; }
@@ -290,6 +391,12 @@ function checkSet(i) {
   else showNext(id);
 }
 /* ---------- 세트 바: 운동 화면 아래에 늘 떠 있는 실전 조작(무게 ± · 세트 완료) ---------- */
+function tuckSetbar() {   // '흔한 실수 보기' 줄이 세트 바 자리에 걸려 있으면 바를 잠깐 내려 둠(스크롤하면 다시 나옴)
+  const bar = $('#setbar'), t = $('#s-detail .tools'); if (!bar || !t) return;
+  const r = t.getBoundingClientRect(), barTop = window.innerHeight - 92 - 80;
+  bar.classList.toggle('tuck', screen === 'detail' && r.height > 0 && r.bottom > barTop && r.top < window.innerHeight);
+}
+addEventListener('scroll', () => { if (screen === 'detail') tuckSetbar(); }, { passive: true });
 function renderSetbar() {
   let bar = $('#setbar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'setbar'; document.body.appendChild(bar); }
@@ -306,22 +413,43 @@ function renderSetbar() {
   bar.innerHTML = next == null
     ? `<div class="sbInfo"><small>${e.name}</small><b class="sbL">${ss}세트 다 했다네 👏</b></div><button class="sbGo" id="sbNext">다음 운동</button>`
     : `<div class="sbInfo"><small><span class="sbDots">${dots}</span>${next + 1} / ${ss}세트</small><div class="sbLoad">${load}</div></div><button class="sbGo" id="sbCk" aria-label="${next + 1}세트 완료">✓<span>${next + 1}세트 완료</span></button>`;
-  bar.classList.add('on');
+  bar.classList.add('on'); requestAnimationFrame(tuckSetbar);
   const setW = v => { h.w = Math.max(0, Math.round(v * 10) / 10); S.ex[cur].w = h.w; save(); renderLogbox(); };
   if ($('#sbMinus')) $('#sbMinus').onclick = () => setW(h.w - step);
   if ($('#sbPlus')) $('#sbPlus').onclick = () => setW(h.w + step);
-  if ($('#sbFind')) $('#sbFind').onclick = () => { $('#logbox').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#wIn') && $('#wIn').focus(), 400); };
+  if ($('#sbFind')) $('#sbFind').onclick = () => { const t = $('#startw') || $('#logbox'); t.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (!$('#startw')) setTimeout(() => $('#wIn') && $('#wIn').focus(), 400); };
   if ($('#sbCk')) $('#sbCk').onclick = () => checkSet(next);
   if ($('#sbNext')) $('#sbNext').onclick = () => { const nx = trackables().find(k => k !== cur && !isDone(k)); if (nx) openEx(nx); else show('today'); };
+}
+/* 처음 무게 고르기: 쉬운 쪽부터. 코스에 맞는 칸을 진하게 */
+const SM = ['빈 바부터(원판 없이) 시작해요. 기록은 끼운 원판 무게만 적어도 돼요.', [0, 5, 10], ['빈 바', '+5kg', '+10kg']];
+const MC = t => [t || '기구의 무게 핀이에요. 가장 가벼운 칸부터 10번 해 보고 정해요.'], CB = '케이블 핀 무게(한쪽)예요. 가벼운 칸부터 해 보고 정해요.';
+const START = {
+  squat: ['덤벨 하나를 세워 가슴에 안아요.', [4, 6, 8]], goodam: ['덤벨 하나를 가슴에, 가볍게.', [2, 4, 6]], rdl: ['양손에 하나씩 드는 덤벨 한 개 무게예요.', [4, 6, 8]],
+  dbcurl: ['한 손 덤벨 무게예요.', [2, 3, 5]], dboh: ['덤벨 하나 무게예요.', [3, 5, 7]], rdfly: ['한 손 덤벨 무게예요. 아주 가볍게.', [1, 2, 3]], dbbench: ['한 손 덤벨 무게예요.', [3, 5, 7]],
+  dbrow1: ['한 손 덤벨 무게예요.', [4, 6, 8]], dbsp: ['한 손 덤벨 무게예요.', [2, 3, 5]], hipthrust: ['맨몸으로 먼저 해 보고, 쉬우면 덤벨 하나를 골반 위에 올려요.', [0, 6, 10], ['맨몸', '6kg', '10kg']],
+  smsquat: SM, smrdl: SM, smrow: SM, smcalf: SM, smbench: SM, smsp: SM, smsplit: SM,
+  latpd: [...MC(), [10, 15, 20]], chest: [...MC(), [5, 10, 15]], row: [...MC(), [10, 15, 20]], facepull: [CB, [5, 7.5, 10]], cpush: [CB, [5, 7.5, 10]],
+  lext: [...MC(), [10, 15, 20]], lcurl: [...MC(), [10, 15, 20]], hadd: [...MC(), [15, 20, 25]], habd: [...MC(), [15, 20, 25]], legpress: [...MC('기구에 적힌 원판·핀 무게예요(썰매 무게 빼고). 가볍게 시작해요.'), [20, 30, 40]],
+  aspull: ['보조 무게예요. 숫자가 클수록 쉬워요. 처음엔 넉넉하게 도움 받고 시작해요.', [40, 30, 20]],
+  cfly: [CB, [2.5, 5, 7.5]], cflyl: [CB, [2.5, 5, 7.5]], cflyh: [CB, [2.5, 5, 7.5]], clat: [CB, [2.5, 5, 7.5]], cfrontr: [CB, [2.5, 5, 7.5]], sapd: [CB, [5, 10, 15]], cstrow: [CB, [10, 15, 20]],
+  cshrug: [CB, [10, 15, 20]], ccurl: [CB, [5, 7.5, 10]], cohtri: [CB, [5, 7.5, 10]], pallof: [CB, [5, 7.5, 10]], wchop: [CB, [5, 7.5, 10]]
+};
+function startBox(id, h) {
+  const st = START[id]; if (!st || h.w != null) return '';
+  const rec = Math.min(lv() - 1, st[1].length - 1);
+  return `<div class="startw" id="startw"><b>🎅 처음 무게 고르기</b><p>${st[0]} <b>${LEVELS[lv()].name} 코스</b>라면 진한 칸부터 권하네.</p><div class="sw">${st[1].map((v, i) => `<button data-w="${v}" class="${i === rec ? 'rec' : ''}">${st[2] ? st[2][i] : v + 'kg'}</button>`).join('')}</div><span class="sm">이 무게로 <b>10번이 편하게(15번은 될 만큼)</b> 되면 딱 맞다네. 버거우면 한 칸 내리고, 너무 쉬우면 다음 세트에서 한 칸 올리게.</span></div>`;
 }
 function renderLogbox() {
   const e = EX[cur], id = cur, h = P.startToday(S, id, e, today(), recOpt()), ss = setsOf(id);
   $('#dSub').textContent = subLine();
   let html = '';
   if (e.track === 'weight' && cond() === 'fresh') html += `<div class="setpick"><span>오늘 세트</span><button data-p="0" class="${plus() ? '' : 'on'}">3세트 · 기본</button><button data-p="1" class="${plus() ? 'on' : ''}">4세트 · 강도 높이기</button></div>`;
+  if (e.track === 'weight') html += startBox(id, h);
   if (e.track === 'weight') html += `<div class="wrow">오늘 무게 <input inputmode="decimal" id="wIn" value="${h.w ?? ''}" placeholder="kg"> kg<span class="tg">목표 ${h.reps}회 × ${ss}세트</span></div>`;
   html += '<div class="sets">' + Array.from({ length: ss }, (_, i) => `<div class="set"><span>${i + 1}세트</span><em>${e.track === 'weight' ? (h.w ?? '-') + 'kg × ' + h.reps + '회' : e.reps}</em><button class="ck ${h.checks[i] ? 'on' : ''}" data-i="${i}" aria-label="${i + 1}세트 완료">✓</button></div>`).join('') + '</div>';
   $('#logbox').innerHTML = html;
+  $('#logbox').querySelectorAll('#startw button').forEach(b => b.onclick = () => { h.w = +b.dataset.w; S.ex[id].w = h.w; save(); renderLogbox(); });
   $('#logbox').querySelectorAll('.setpick button').forEach(b => b.onclick = () => { S.plus = S.plus || {}; S.plus[today()] = b.dataset.p === '1'; save(); renderLogbox(); });
   const wIn = $('#wIn');
   if (wIn) wIn.onchange = () => { const v = parseFloat(wIn.value); h.w = isNaN(v) ? null : v; S.ex[id].w = h.w; save(); renderLogbox(); };
@@ -364,7 +492,7 @@ function showNext(id) {
   $('#rGo').onclick = () => { stopRest(); openEx(nx); }; $('#rX').onclick = stopRest;
   clearTimeout(showNext.t); showNext.t = setTimeout(() => { if (el.querySelector('#rGo')) stopRest(); }, 12000);
 }
-function trackables() { return ROUTINES[routineToday()].items.map(r => r[0]).filter(k => EX[k]); }
+function trackables() { return itemsOf(routineToday()).items; }
 function allDoneToday() { return trackables().every(isDone); }
 
 /* ---------- 운동 후 질문 ---------- */
@@ -447,7 +575,7 @@ function daySummary(d) {
   const ses = (S.sess || {})[d]; let min = ses ? Math.round((ses.b - ses.a) / 60000) + 2 : Math.round(sets * 2.5);
   if (!sets) min = 0; min = Math.min(min, 150);
   const rt = S.rt[d] || (d === today() && cond() ? routineToday() : null);
-  const plan = rt && ROUTINES[rt] ? ROUTINES[rt].items.map(r => r[0]).filter(k => EX[k]).reduce((a, k) => a + (d === today() ? setsOf(k) : (EX[k].track === 'weight' ? 3 : (EX[k].sets || 1))), 0) : 0;
+  const plan = rt && ROUTINES[rt] ? (d === today() ? itemsOf(rt).items : ROUTINES[rt].items.map(r => r[0]).filter(k => EX[k])).reduce((a, k) => a + (d === today() ? setsOf(k) : (EX[k].track === 'weight' ? 3 : (EX[k].sets || 1))), 0) : 0;
   const c = (S.cond || {})[d] || (d === today() ? cond() : null), met = c === 'fresh' ? 5 : c === 'tired' ? 2.8 : 3.5;
   const kcal = S.bw && min ? Math.round(met * S.bw * min / 60) : null;
   const top = Object.entries(mus).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => MUS[k].replace(/\(.*\)/, ''));
@@ -457,14 +585,14 @@ function renderDaySum() {
   const t = today(); if (!sumDay) sumDay = t;
   const days = Array.from({ length: 7 }, (_, i) => P.ymd(Date.now() - (6 - i) * 864e5));
   const D = daySummary(sumDay), wk = S.days.filter(x => { const g = P.daysBetween(x, sumDay); return g >= 0 && g < 7; }).length;
-  const R = [[52, '#ff7a1a', D.plan ? D.sets / D.plan : 0], [38, '#e8a93a', D.min / 40], [24, '#5f7f6f', wk / 3]];
+  const R = [[52, '#ff7a1a', D.plan ? D.sets / D.plan : 0], [38, '#e8a93a', D.min / 40], [24, '#5f7f6f', wk / goal()]];
   const ring = ([r, col, v]) => { const L = 2 * Math.PI * r, off = L * (1 - Math.min(1, v)); return `<circle class="bg" cx="70" cy="70" r="${r}" stroke="${col}"/><circle class="fg" cx="70" cy="70" r="${r}" stroke="${col}" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${L.toFixed(1)}" data-off="${off.toFixed(1)}"/>`; };
   const wd = ['일', '월', '화', '수', '목', '금', '토'], lbl = d => d === t ? '오늘' : `${+d.slice(5, 7)}/${+d.slice(8)}`;
   const has = d => Object.values(S.ex).some(x => x.hist.some(h => h.d === d && h.checks.some(Boolean)));
   $('#daySum').innerHTML = `<div class="dh"><b>${sumDay === t ? '오늘의 운동 정리' : lbl(sumDay) + ' 운동 정리'}</b><span>${D.names.length ? D.names.length + '가지 운동' : '아직 기록이 없어요'}</span></div>
   <div class="days">${days.map(d => `<button data-d="${d}" class="${d === sumDay ? 'on' : ''}"><b>${+d.slice(8)}</b>${wd[new Date(d + 'T12:00').getDay()]}<i class="${has(d) ? '' : 'no'}"></i></button>`).join('')}</div>
   <div class="rings"><svg viewBox="0 0 140 140" role="img" aria-label="세트 ${D.sets}/${D.plan}, 운동 ${D.min}분, 이번 주 ${wk}일">${R.map(ring).join('')}</svg>
-  <div class="lg"><div><small><i style="background:#ff7a1a"></i>세트</small><b>${D.sets}<em> / ${D.plan || '-'}세트</em></b></div><div><small><i style="background:#e8a93a"></i>운동 시간</small><b>${D.min}<em> / 40분</em></b></div><div><small><i style="background:#5f7f6f"></i>이번 주</small><b>${wk}<em> / 3일</em></b></div></div></div>
+  <div class="lg"><div><small><i style="background:#ff7a1a"></i>세트</small><b>${D.sets}<em>${D.plan ? ' / ' + D.plan + '세트' : '세트'}</em></b></div><div><small><i style="background:#e8a93a"></i>운동 시간</small><b>${D.min}<em> / 40분</em></b></div><div><small><i style="background:#5f7f6f"></i>이번 주</small><b>${wk}<em> / ${goal()}일</em></b></div></div></div>
   <div class="tiles"><div><small>들어 올린 무게(총합)</small>${D.vol || !D.sets ? `<b>${D.vol.toLocaleString()}<em> kg</em></b>` : '<div class="bw">운동 화면에서 무게를 적으면 계산돼요</div>'}</div>
   <div><small>소모 칼로리(추정)</small>${S.bw ? `<b>${D.kcal ?? 0}<em> kcal</em></b><button class="bwx" id="bwX">${S.bw}kg 기준 · 바꾸기</button>` : `<div class="bw">몸무게 <input id="bwIn" inputmode="decimal" placeholder="kg" aria-label="몸무게"> kg</div>`}</div>
   <div class="wide"><small>오늘 가장 많이 일한 근육</small><div class="mus">${D.top.length ? D.top.map(m => `<span>${m}</span>`).join('') : '<span>세트를 체크하면 보여요</span>'}</div></div></div>
@@ -532,7 +660,7 @@ function renderGrowWeek() {
   const W = 320, H = 130, top = 14, bot = 22, maxY = Math.max(daily ? 6 : 4, ...bs.map(val)), y = v => top + (H - top - bot) * (1 - v / maxY);
   const slot = W / bs.length, bw = Math.max(3, Math.min(22, slot * .62)), lblEvery = Math.ceil(bs.length / 7);
   let g = `<line class="gl" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/><line class="gl" x1="0" x2="${W}" y1="${y(maxY)}" y2="${y(maxY)}"/><text class="ax" x="${W}" y="${y(maxY) - 4}" text-anchor="end">${maxY}${unitTx}</text>`;
-  if (!daily && rg.unit === 'wk') g += `<line class="goal" x1="0" x2="${W}" y1="${y(3)}" y2="${y(3)}"/><text class="ax" x="0" y="${y(3) - 4}">목표 주 3일</text>`;
+  if (!daily && rg.unit === 'wk') g += `<line class="goal" x1="0" x2="${W}" y1="${y(goal())}" y2="${y(goal())}"/><text class="ax" x="0" y="${y(goal()) - 4}">목표 주 ${goal()}일</text>`;
   bs.forEach((b, i) => {
     const v = val(b), x = i * slot + (slot - bw) / 2, h = y(0) - y(v), r = Math.min(bw / 2, 4, h / 2), last = i === bs.length - 1;
     if (v) g += `<path class="bar ${last ? '' : 'dim'}" d="M${x},${y(0)} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + bw - r} Q${x + bw},${y(v)} ${x + bw},${y(v) + r} V${y(0)} Z"/>`;
@@ -579,9 +707,17 @@ function renderLog() {
   const sq = S.ex.squat ? Math.max(0, ...S.ex.squat.hist.filter(h => h.done && h.w).map(h => h.w)) : 0;
   $('#stW').textContent = wk + '일'; $('#stS').textContent = sets; $('#stK').textContent = sq || '-';
   const md = P.mode(S, t);
-  $('#modeNote').innerHTML = (S.pace === 'auto' ? `최근 2주 출석을 보니 <b>${md === 'steady' ? '꾸준 모드' : '천천히 모드'}</b>라네. ` : `직접 고른 <b>${P.PACE[S.pace]}</b> 속도라네. `) +
+  $('#modeNote').innerHTML = !S.days.length ? `아직 첫 운동 전이라네. <b>${LEVELS[lv()].em} ${LEVELS[lv()].name} 코스</b>로 시작하고, 세트를 체크하고 운동 후 느낌을 알려 주면 다음 무게를 맞춰 주겠네. 올릴 땐 <b>횟수 먼저(+2회), 12회가 되면 무게 한 단계</b>라네.` : (S.pace === 'auto' ? `최근 2주 출석을 보니 <b>${md === 'steady' ? '꾸준 모드' : '천천히 모드'}</b>라네. ` : `직접 고른 <b>${P.PACE[S.pace]}</b> 속도라네. `) +
     (md === 'steady' ? '같은 무게로 두 번 연속 깔끔하게 해내거나, "쉬웠어요"가 나오면 바로 올려 주겠네.' : '같은 무게로 두 번 연속 해내고 여유가 있을 때, 또는 3주 차에 한 단계 올리겠네.') +
     ' 올릴 땐 <b>횟수 먼저(+2회), 12회가 되면 무게 한 단계</b>라네.';
+  $('#lvSeg').innerHTML = [1, 2, 3].map(k => `<button data-k="${k}" class="${lv() === k ? 'on' : ''}">${LEVELS[k].em} ${LEVELS[k].name}</button>`).join('');
+  $('#lvHint').textContent = LEVELS[lv()].d;
+  $$('#lvSeg button').forEach(b => b.onclick = () => { setLevel(+b.dataset.k); renderLog(); });
+  $('#goalSeg').innerHTML = [2, 3, 4].map(k => `<button data-k="${k}" class="${goal() === k ? 'on' : ''}">주 ${k}일</button>`).join('');
+  $$('#goalSeg button').forEach(b => b.onclick = () => { S.goal = +b.dataset.k; save(); renderLog(); });
+  const pains = S.pain || [];
+  $('#painSeg').className = 'seg multi'; $('#painSeg').innerHTML = `<button data-k="" class="${pains.length ? '' : 'on'}">없어요</button>` + Object.entries(PAIN).map(([k, v]) => `<button data-k="${k}" class="${pains.includes(k) ? 'on' : ''}">${v.n}</button>`).join('');
+  $$('#painSeg button').forEach(b => b.onclick = () => { const k = b.dataset.k; S.pain = !k ? [] : pains.includes(k) ? pains.filter(x => x !== k) : [...pains, k]; save(); renderLog(); });
   $('#paceSeg').innerHTML = Object.entries(P.PACE).map(([k, v]) => `<button data-k="${k}" class="${S.pace === k ? 'on' : ''}">${v}</button>`).join('');
   $('#paceHint').textContent = { auto: '출석 빈도와 운동 후 느낌을 보고 알아서 정해요. (추천)', slow: '띄엄띄엄 오는 분께. 여유가 확실할 때나 3주 차에만 올려요.', fast: '자주 오는 분께. 깔끔하게 해내면 바로 올려요.' }[S.pace];
   $$('#paceSeg button').forEach(b => b.onclick = () => { S.pace = b.dataset.k; save(); renderLog(); });

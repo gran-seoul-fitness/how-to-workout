@@ -390,7 +390,7 @@ background:linear-gradient(115deg,rgba(255,226,196,.82),rgba(255,180,120,.78));b
 /* 세트 바: 운동 화면 아래 무게 ± · 세트 완료 (웜 글래스) */
 #setbar{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,16px);width:calc(100% - 28px);max-width:402px;z-index:39;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:24px;background:rgba(255,250,244,.74);border:1px solid rgba(255,255,255,.9);box-shadow:0 12px 34px rgba(170,90,30,.2);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);opacity:0;pointer-events:none;transition:opacity .2s,transform .25s}
 #setbar.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-body.resting #setbar{opacity:0;pointer-events:none}
+body.resting #setbar,#setbar.tuck{opacity:0;pointer-events:none;transform:translate(-50%,24px)}
 #setbar .sbInfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 #setbar small{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #setbar .sbDots{display:flex;gap:4px}#setbar .sbDots i{width:7px;height:7px;border-radius:50%;background:rgba(29,26,24,.15)}#setbar .sbDots i.on{background:var(--or)}#setbar .sbDots i.cur{background:transparent;box-shadow:inset 0 0 0 2px var(--or)}
@@ -420,6 +420,50 @@ body.has-setbar #s-detail{padding-bottom:96px}
 .grow .pseg{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 14px}
 .grow .gsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px}.grow .gsum div{display:flex;flex-direction:column;gap:2px}.grow .gsum b{font:700 20px Urbanist,"IBM Plex Sans KR";color:var(--ink)}.grow .gsum span{font-size:11.5px;color:var(--sub)}
 .grow .empty{font-size:13px;color:var(--sub);padding:14px 0 8px;line-height:1.6}
+
+/* 접는 칸(시작 세팅·그립) */
+details.fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold .fh{font-weight:500;color:var(--mute)}
+details.fold .chev{flex:none;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.7);border:1px solid rgba(29,26,24,.08);position:relative}
+details.fold .chev::after{content:"";position:absolute;left:9px;top:7px;width:7px;height:7px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg);transition:transform .2s}
+details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
+/* 처음 무게 고르기 */
+.startw{margin:0 0 10px;padding:14px 14px 12px;border-radius:18px;background:linear-gradient(120deg,rgba(255,236,214,.9),rgba(255,214,176,.7));border:1px solid rgba(255,255,255,.8)}
+.startw b{font-size:14px}.startw p{margin:4px 0 10px;font-size:13px;color:var(--sub);line-height:1.5}
+.startw .sw{display:flex;gap:8px;flex-wrap:wrap}.startw .sw button{height:40px;min-width:64px;padding:0 14px;border-radius:12px;border:1px solid rgba(29,26,24,.12);background:rgba(255,255,255,.8);font:700 15px Urbanist,"IBM Plex Sans KR",sans-serif;color:var(--ink)}
+.startw .sw button.rec{background:var(--ink);color:#fff;border-color:var(--ink)}.startw .sw button small{display:block;font:600 10px "IBM Plex Sans KR";opacity:.75;margin-top:-2px}
+.startw .sm{display:block;margin-top:9px;font-size:12px;color:var(--sub);line-height:1.5}
+/* 첫 질문(코스 정하기) */
+#onb{position:fixed;inset:0;z-index:90;overflow:auto;background:radial-gradient(420px 360px at 85% 0%,rgba(255,150,60,.45),rgba(255,150,60,0) 70%),linear-gradient(#f6ece1,#ecdccb);display:flex;justify-content:center}
+.onb-in{width:100%;max-width:430px;padding:calc(22px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:100%}
+.onb-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.onb-top .tag{font:600 10.5px Urbanist,sans-serif;letter-spacing:.2em;color:#b4572a;border:1px solid rgba(180,87,42,.35);border-radius:99px;padding:4px 10px}
+.onb-dots{display:flex;gap:5px}.onb-dots i{width:7px;height:7px;border-radius:9px;background:rgba(120,80,50,.22);transition:all .2s}.onb-dots i.on{width:20px;background:var(--or)}.onb-dots i.done{background:var(--or2,#ffa35a)}
+#onbBody h2{font-size:24px;line-height:1.35;margin:4px 0 6px}#onbBody .q-sub{font-size:13.5px;color:var(--sub);margin:0 0 20px;line-height:1.55}
+.onb-opts{display:grid;gap:10px}
+.onb-opts button{display:flex;align-items:center;gap:12px;text-align:left;min-height:64px;padding:12px 16px;border-radius:20px;border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.66);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 6px 18px rgba(140,80,30,.08);font-family:inherit;color:var(--ink)}
+.onb-opts button .em{font-size:24px;flex:none;width:32px;text-align:center}
+.onb-opts button b{display:block;font-size:16px}.onb-opts button small{display:block;font-size:12.5px;color:var(--sub);margin-top:2px}
+.onb-opts button.on{background:var(--ink);color:#fff;border-color:var(--ink)}.onb-opts button.on small{color:rgba(255,255,255,.75)}
+.onb-next{width:100%;margin-top:18px;height:56px;border-radius:18px;border:0;background:linear-gradient(135deg,var(--or2,#ffa35a),var(--or));color:#fff;font:700 16px "IBM Plex Sans KR";box-shadow:0 10px 24px rgba(255,122,26,.35)}
+.onb-next:disabled{background:#cdbfb2;box-shadow:none}
+.onb-skip{margin-top:auto;align-self:center;padding:14px;background:none;border:0;font-size:13px;color:var(--sub);text-decoration:underline}
+.onb-res{padding:20px 18px;border-radius:24px;background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.9);box-shadow:0 10px 30px rgba(140,80,30,.12)}
+.onb-res .lvb{display:inline-flex;align-items:center;gap:8px;font-size:22px;font-weight:700}.onb-res .lvb span{font-size:30px}
+.onb-res p{font-size:14px;line-height:1.65;color:var(--ink);margin:10px 0 0}
+.onb-how{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.onb-how li{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.5;padding:10px 12px;border-radius:14px;background:rgba(255,246,236,.9)}
+.onb-how li>b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--or);color:#fff;font:700 12px Urbanist,sans-serif;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.onb-note{margin-top:12px;font-size:12.5px;color:var(--sub);line-height:1.55}
+.onb-pain{margin-top:12px;padding:10px 12px;border-radius:14px;background:#fff4ec;border:1px solid rgba(196,82,15,.2);font-size:13px;line-height:1.55}
+/* 1주차 확인 카드 */
+.lvask{margin:0 0 14px;padding:14px 16px;border-radius:20px;background:linear-gradient(120deg,rgba(255,240,224,.92),rgba(255,214,176,.75));border:1px solid rgba(255,255,255,.85);box-shadow:0 8px 20px rgba(160,90,30,.1)}
+.lvask b{font-size:14.5px}.lvask p{margin:4px 0 10px;font-size:13px;color:var(--sub);line-height:1.5}
+.lvask .row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.lvask .row button{height:40px;border-radius:12px;border:1px solid rgba(29,26,24,.1);background:rgba(255,255,255,.8);font:600 13px "IBM Plex Sans KR";color:var(--ink)}
+.lvask .x{float:right;background:none;border:0;font-size:16px;color:var(--sub);padding:0 0 0 8px}
+.painnote{margin:0 0 10px;padding:10px 12px;border-radius:14px;background:#fff4ec;border:1px solid rgba(196,82,15,.18);font-size:12.5px;line-height:1.55;color:var(--ink)}
+.seg.multi button.on{background:#fff;color:var(--ink)}
 </style></head>
 <body><div class="phone">
 
@@ -439,12 +483,15 @@ body.has-setbar #s-detail{padding-bottom:96px}
   </form>
 </section>
 
+<section id="onb" hidden aria-live="polite"><div class="onb-in"><div class="onb-top"><span class="tag">SANTA'S CHECK-UP</span><div class="onb-dots" id="onbDots"></div></div><div id="onbBody"></div><button class="onb-skip" id="onbSkip">건너뛰기</button></div></section>
+
 <header class="top"><div class="brand"><b>산타의 비법서</b> · 새해 4주 플랜</div><span class="pill" id="weekPill">1주차</span></header>
 <main>
 <section class="scr on" id="s-today">
   <h2>오늘의 운동</h2>
   <p class="lead" id="todayLead">전신 · 약 45분</p>
   <div class="note"><span>🎅</span><div><b>산타의 한마디</b><br><span id="memo"></span></div></div>
+  <div id="lvAsk"></div>
   <div class="sec" style="margin-top:4px">오늘 컨디션은 어떤가?</div>
   <div class="conds" id="conds"></div>
   <div id="rtBar"></div>
@@ -474,19 +521,19 @@ body.has-setbar #s-detail{padding-bottom:96px}
   <div class="tools" data-3d><button class="chip warn" id="mBtn">흔한 실수 보기</button><button class="chip" id="sBtn">천천히</button><button class="chip" id="jBtn">척추 보기</button></div>
   <div class="mcue" id="mcue" data-3d></div>
 
+  <details class="fold" id="setupWrap" hidden><summary class="sec"><span><b id="setupT" style="font-weight:inherit">머신 세팅</b> <span class="fh">· 시작 전에 먼저 맞춰요</span></span><i class="chev" aria-hidden="true"></i></summary>
+  <div class="card setup" id="setup"></div></details>
+  <details class="fold" id="holdWrap" data-3d><summary class="sec"><span>그립 · 손목 <span class="fh">· 손을 어떻게 잡는지</span></span><i class="chev" aria-hidden="true"></i></summary>
+  <div class="card hold" id="hold"></div></details>
+
   <div data-3d><div class="sec">자세 체크</div>
   <div class="checks" id="checks"></div></div>
-
-  <div data-3d><div class="sec">쓰는 근육 <span style="font-weight:500;color:var(--mute)">· 동작 단계마다 바뀌어요</span></div>
-  <div class="card legend" id="legend"></div></div>
 
   <div class="sec">자세 포인트</div>
   <div class="cues" id="cues"></div>
 
-  <div id="setupWrap" hidden><div class="sec"><b id="setupT" style="font-weight:inherit">머신 세팅</b> <span style="font-weight:500;color:var(--mute)">· 시작 전에 먼저 맞춰요</span></div>
-  <div class="card setup" id="setup"></div></div>
-  <div data-3d><div class="sec">그립 · 손목 <span style="font-weight:500;color:var(--mute)">· 관절 하나까지 챙겨요</span></div>
-  <div class="card hold" id="hold"></div></div>
+  <div data-3d><div class="sec">쓰는 근육 <span style="font-weight:500;color:var(--mute)">· 동작 단계마다 바뀌어요</span></div>
+  <div class="card legend" id="legend"></div></div>
 
   <div class="sec">오늘의 기록</div>
   <div id="logbox"></div>
@@ -507,6 +554,9 @@ body.has-setbar #s-detail{padding-bottom:96px}
   <div class="note" style="margin-top:14px"><span>🎅</span><div id="modeNote"></div></div>
   <div class="sec">나에게 맞추기</div>
   <div class="card">
+    <div class="setrow"><div class="lb">나의 코스</div><div class="seg" id="lvSeg"></div><div class="hs" id="lvHint"></div></div>
+    <div class="setrow"><div class="lb">일주일에 올 수 있는 날</div><div class="seg" id="goalSeg"></div></div>
+    <div class="setrow"><div class="lb">불편한 곳 <span style="font-weight:500;color:var(--mute)">(여러 개)</span></div><div class="seg" id="painSeg"></div><div class="hs">고른 부위에 부담이 큰 운동은 덜 부담되는 운동으로 바꿔 드려요.</div></div>
     <div class="setrow"><div class="lb">무게 올리는 속도</div><div class="seg" id="paceSeg"></div><div class="hs" id="paceHint"></div></div>
     <div class="setrow" style="margin:0"><div class="lb">덤벨 한 단계</div><div class="seg" id="stepSeg"></div><div class="hs">헬스장 덤벨이 몇 kg씩 올라가는지에 맞춰 주세요.</div></div>
   </div>
