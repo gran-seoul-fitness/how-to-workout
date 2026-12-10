@@ -238,17 +238,27 @@ function initGate() {
   if (h) { inp.value = normCode(h); history.replaceState(null, '', location.pathname + location.search); }
   $('#gPaste').onclick = async () => { try { inp.value = normCode(await navigator.clipboard.readText()); inp.focus(); } catch (e) { msg.textContent = '입력칸을 길게 눌러 붙여 넣어 주게.'; } };
   $('#gate').onsubmit = async ev => {
-    ev.preventDefault(); const code = normCode(inp.value);
-    if (!/^SANTA-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) { msg.textContent = '코드 모양이 다르다네. SANTA-XXXX-XXXX 형식이라네.'; return; }
-    msg.className = 'gmsg'; msg.textContent = '산타가 확인하는 중…'; $('#gGo2').disabled = true;
-    try {
-      const call = async () => { const res = await fetch(SANTA_API, { method: 'POST', body: JSON.stringify({ action: 'activate', code, device: devId() }) }); const t = await res.text(); try { return JSON.parse(t); } catch (e) { throw new Error('응답이 JSON이 아님: ' + res.status + ' ' + t.slice(0, 120)); } };
-      let r; for (let k = 0; ; k++) { try { r = await call(); break; } catch (e) { console.warn('[santa] activate 실패', k + 1, e); if (k >= 2) throw e; await new Promise(z => setTimeout(z, 900 * (k + 1))); } }
-      if (r.ok) { localStorage.setItem(KEY_LS, code); msg.className = 'gmsg ok'; msg.textContent = '봉인이 풀렸다네!'; setTimeout(enterApp, 600); }
-      else msg.textContent = r.err === 'server' ? '산타의 장부를 못 열었다네. 데스크에 말해 주게.' : r.err === 'used' ? '이미 다른 휴대폰에서 연 코드라네. 휴대폰을 바꿨다면 데스크에 말해 주게.' : '없는 코드라네. 다시 확인해 주게.';
-    } catch (e) { msg.textContent = '연결이 불안정하다네. 잠시 뒤 다시 눌러 주게.'; }
-    $('#gGo2').disabled = false;
+    ev.preventDefault(); const code = inp.value.trim() ? normCode(inp.value) : '';
+    if (code && !/^SANTA-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) { msg.textContent = '코드 모양이 다릅니다. SANTA-XXXX-XXXX 형식입니다.'; return; }
+    if (!sb) { msg.textContent = '로그인을 준비하는 중입니다. 잠시 뒤 다시 눌러 주세요.'; return; }
+    if (sbUser) return activate(code);
+    try { localStorage.setItem('santaPend', code || '-'); } catch (e) { }
+    msg.className = 'gmsg'; msg.textContent = '카카오로 이동합니다…'; login('kakao');
   };
+}
+async function activate(code, quiet) {   // 코드 ↔ 카카오 계정 묶기(서버가 로그인 토큰으로 본인 확인)
+  const msg = $('#gMsg'); if (!quiet) { msg.className = 'gmsg'; msg.textContent = '산타가 확인하는 중…'; $('#gGo2').disabled = true; }
+  let r;
+  try {
+    const token = (await sb.auth.getSession()).data.session?.access_token;
+    const call = async () => { const res = await fetch(SANTA_API, { method: 'POST', body: JSON.stringify({ action: 'activate', code, token, device: devId() }) }); const t = await res.text(); try { return JSON.parse(t); } catch (e) { throw new Error('응답이 JSON이 아님: ' + res.status + ' ' + t.slice(0, 120)); } };
+    for (let k = 0; ; k++) { try { r = await call(); break; } catch (e) { console.warn('[santa] activate 실패', k + 1, e); if (k >= 2) throw e; await new Promise(z => setTimeout(z, 900 * (k + 1))); } }
+  } catch (e) { r = { ok: false, err: 'net' }; }
+  $('#gGo2').disabled = false;
+  if (r.ok) { try { localStorage.setItem(KEY_LS, r.code || code); } catch (e) { } S.boundTo = sbUser && sbUser.id; save();
+    if (!$('#gate').hidden) { msg.className = 'gmsg ok'; msg.textContent = '봉인이 풀렸습니다!'; setTimeout(() => { $('#gate').hidden = true; $('#open').hidden = false; enterApp(); }, 600); } return r; }
+  if (!quiet || !$('#gate').hidden) msg.textContent = { server: '코드 장부를 열지 못했습니다. 데스크에 말해 주세요.', used: '이미 다른 카카오 계정에 연결된 코드입니다. 데스크에 문의해 주세요.', nocode: '이 카카오 계정에 연결된 코드가 아직 없습니다. 교환 코드를 넣고 다시 눌러 주세요.', login: '로그인이 풀렸습니다. 다시 눌러 주세요.', net: '연결이 불안정합니다. 잠시 뒤 다시 눌러 주세요.' }[r.err] || '없는 코드입니다. 다시 확인해 주세요.';
+  return r;
 }
 initGate();
 /* ---------- 로그인(구글·카카오) + 기록 저장: 그랑서울 전용 Supabase 프로젝트의 santa_state 표 ---------- */
@@ -267,31 +277,43 @@ async function sbInit() {
   } catch (e) { console.warn('login unavailable', e); }
   renderAcct();
 }
-async function onAuth(ses) { const u = (ses && ses.user) || null; if ((u && u.id) === (sbUser && sbUser.id)) return renderAcct(); sbUser = u; if (u) await pullCloud(); renderAcct(); }
+let acctErr = '';
+async function onAuth(ses) {
+  const u = (ses && ses.user) || null; if ((u && u.id) === (sbUser && sbUser.id)) return renderAcct(); sbUser = u; acctErr = '';
+  if (u) {
+    let pend = null; try { pend = localStorage.getItem('santaPend'); localStorage.removeItem('santaPend'); } catch (e) { }
+    if (!unlocked()) { const r = await activate(pend && pend !== '-' ? pend : '', !pend); if (!r.ok) { renderAcct(); return; } }
+    else if (S.boundTo !== u.id) { let k = ''; try { k = localStorage.getItem(KEY_LS) || ''; } catch (e) { }   // 예전에 폰으로만 연 사람: 이 계정에 코드 묶기
+      const r = SANTA_API && /^SANTA-/.test(k) ? await activate(k, true) : { ok: true };
+      if (!r.ok) { acctErr = r.err === 'used' ? '이 휴대폰의 코드는 다른 카카오 계정에 연결돼 있어 이 계정에는 저장할 수 없습니다.' : '연결을 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'; await sb.auth.signOut(); sbUser = null; renderAcct(); return; }
+      S.boundTo = u.id; save(); }
+    await pullCloud();
+  }
+  renderAcct();
+}
 async function pullCloud() {
   const { data, error } = await sb.from('santa_state').select('data').eq('user_id', sbUser.id).maybeSingle(); if (error) return;
   const R = data && data.data, localEmpty = !S.days.length && !Object.keys(S.ex).length;
   if (R && (localEmpty || (R.mt || 0) > (S.mt || 0))) {   // 서버 기록이 더 최신이면 가져오기
-    const key = R.santaKey; delete R.santaKey; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, R);
-    try { localStorage.setItem(KEY, JSON.stringify(S)); if (key) localStorage.setItem(KEY_LS, key); } catch (e) { }
-    if (!$('#gate').hidden && unlocked()) { $('#gate').hidden = true; $('#open').hidden = false; enterApp(); }
+    delete R.santaKey; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, R);
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
     header(); renderToday(); if (screen === 'log') renderLog();
   } else pushCloud(true);
 }
 function pushCloud(now) {
   if (!sb || !sbUser) return; clearTimeout(pushT);
-  pushT = setTimeout(() => { const d = { ...S }; try { d.santaKey = localStorage.getItem(KEY_LS) || undefined; } catch (e) { }
+  pushT = setTimeout(() => { const d = { ...S };
     sb.from('santa_state').upsert({ user_id: sbUser.id, data: d, updated_at: new Date().toISOString() }).then(r => { if (r.error) console.warn('save failed', r.error.message); }); }, now ? 0 : 1500);
 }
 const login = p => sb && sb.auth.signInWithOAuth({ provider: p, options: { redirectTo: location.origin + location.pathname } });
 const SSO_P = ['kakao'];   // 구글은 설정이 끝나면 'google' 추가
 const ssoBtns = () => (SSO_P.includes('google') ? `<button class="sso g" data-p="google"><i>G</i>구글로 로그인</button>` : '') + `<button class="sso k" data-p="kakao"><i>💬</i>카카오로 로그인</button>`;
 function renderAcct() {
-  const on = CLOUD_OK && sb, el = $('#acct'), ban = $('#saveBan'), gs = $('#gSso');
-  if (gs) { gs.hidden = !on; gs.innerHTML = on ? `<p>폰을 바꿨거나 이미 코드를 넣었다면</p><div>${ssoBtns()}</div>` : ''; }
-  if (el) el.innerHTML = !on ? '' : sbUser ? `<div class="acct on"><b>☁️ 기록이 저장되고 있습니다</b><span>${(sbUser.email || '로그인됨')} · 폰을 바꿔도 같은 계정으로 로그인하면 그대로 이어집니다.</span><button id="logout">로그아웃</button></div>`
-    : `<div class="acct"><b>🔒 기록 지키기</b><span>지금 기록은 이 휴대폰에만 있습니다. 로그인하면 폰을 바꾸거나 캐시를 지워도 그대로 남습니다.</span><div class="ssos">${ssoBtns()}</div></div>`;
-  if (ban) ban.innerHTML = on && !sbUser && S.days.length ? `<button class="saveban" id="saveGo">🔒 기록이 이 폰에만 있습니다 · <b>로그인해서 지키기 ›</b></button>` : '';
+  const on = CLOUD_OK && sb, el = $('#acct'), ban = $('#saveBan')
+  if (el) el.innerHTML = !on ? '' : sbUser ? `<div class="acct on"><b>☁️ 카카오 계정에 기록이 저장되고 있습니다</b><span>${sbUser.user_metadata?.full_name || sbUser.user_metadata?.name || sbUser.email || '로그인됨'} · 시크릿 모드나 다른 폰에서도 같은 카카오로 로그인하면 그대로 이어집니다. 카카오 로그인은 운동 기록 저장에만 씁니다.</span><button id="logout">로그아웃</button></div>`
+    : `<div class="acct"><b>🔒 기록 지키기</b><span>지금 기록은 이 휴대폰 브라우저에만 있습니다. 카카오로 연결하면 시크릿 모드·다른 폰에서도 기록이 그대로 이어집니다. <b>카카오 로그인은 운동 기록 저장에만 씁니다.</b></span><div class="ssos">${ssoBtns()}</div>${acctErr ? `<span class="err">${acctErr}</span>` : ''}</div>`;
+  if (ban) ban.innerHTML = !on ? '' : !sbUser ? `<button class="saveban" id="saveGo">🔒 카카오로 연결하면 시크릿 모드·다른 폰에서도 기록이 이어집니다 · <b>연결하기 ›</b></button>`
+    : S.days.length < 3 ? `<p class="cloudnote">☁️ 카카오 계정에 기록이 저장됩니다 · 시크릿 모드에서도 이어집니다</p>` : '';
   $$('.sso').forEach(b => b.onclick = () => login(b.dataset.p));
   if ($('#logout')) $('#logout').onclick = async () => { await sb.auth.signOut(); sbUser = null; renderAcct(); };
   if ($('#saveGo')) $('#saveGo').onclick = () => { show('log'); setTimeout(() => $('#acct').scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); };

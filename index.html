@@ -516,6 +516,14 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
 .gsso{margin-top:14px;padding-top:12px;border-top:1px solid rgba(29,26,24,.1)}.gsso p{margin:0;font-size:12px;color:var(--sub)}
 .saveban{display:block;width:100%;text-align:left;margin:0 0 12px;padding:10px 14px;border-radius:14px;border:1px dashed rgba(196,82,15,.35);background:#fff7ef;font-size:12.5px;color:var(--ink)}.saveban b{color:#a8440a}
 .ssos:has(>:only-child),.gsso>div:has(>:only-child){grid-template-columns:1fr}
+#cover .btn.kakao,.btn.kakao{background:#fee500;color:#191600;box-shadow:0 10px 24px rgba(160,130,0,.25);display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.gnote b{color:var(--ink)}
+.cloudnote{margin:-2px 0 12px;font-size:12px;color:var(--sub);display:flex;gap:6px;align-items:center}
+.acct .err{display:block;margin-top:8px;color:#b4361a;font-size:12.5px}
+#cover{overflow-y:auto}
+#cover:has(#gate:not([hidden])) img{width:34%;max-width:150px;margin:14px 0 10px}
+#cover:has(#gate:not([hidden])) .inside,#cover:has(#gate:not([hidden])) .tease{display:none}
+#cover:has(#gate:not([hidden])) p{margin-bottom:16px}
 </style></head>
 <body><div class="phone">
 
@@ -531,10 +539,9 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
   <form class="gate" id="gate" hidden autocomplete="off">
     <label for="gCode">12월 챌린지에서 받은 교환 코드를 넣어 주게</label>
     <div class="gin"><input id="gCode" placeholder="SANTA-XXXX-XXXX" spellcheck="false" autocapitalize="characters" inputmode="text"><button type="button" id="gPaste">붙여넣기</button></div>
-    <button class="btn dark" id="gGo2" type="submit">비법서 열기</button>
+    <button class="btn kakao" id="gGo2" type="submit"><i>💬</i>카카오로 시작하기</button>
     <p class="gmsg" id="gMsg" role="status"></p>
-    <p class="gnote">코드는 처음 연 휴대폰 한 대에서만 쓸 수 있어요. 다음부터는 코드 없이 바로 열려요.</p>
-    <div class="gsso" id="gSso" hidden></div>
+    <p class="gnote"><b>카카오 로그인은 운동 기록 저장에만 씁니다.</b><br>코드는 처음 연결한 카카오 계정 하나에만 묶여 다른 사람은 쓸 수 없습니다.<br>이미 연결했다면(새 폰·시크릿 모드) 코드 없이 눌러도 열립니다.</p>
   </form>
 </section>
 
