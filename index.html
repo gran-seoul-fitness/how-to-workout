@@ -464,6 +464,31 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
 .lvask .x{float:right;background:none;border:0;font-size:16px;color:var(--sub);padding:0 0 0 8px}
 .painnote{margin:0 0 10px;padding:10px 12px;border-radius:14px;background:#fff4ec;border:1px solid rgba(196,82,15,.18);font-size:12.5px;line-height:1.55;color:var(--ink)}
 .seg.multi button.on{background:#fff;color:var(--ink)}
+
+/* 6~11 + 첫인상 */
+.ex .go.arr{border:0;background:transparent;font-size:22px;line-height:1;padding:0 2px;color:var(--mute)}
+.cond .when{font-style:normal;font-size:10.5px;line-height:1.35;color:var(--mute);margin-top:2px;word-break:keep-all}
+.cond.on .when{color:var(--sub)}
+.howto{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.howto li{background:var(--glass,#fff);border:1px solid var(--gb,var(--line));border-radius:16px;padding:10px 8px 11px;font-size:11.5px;line-height:1.45;color:var(--sub);text-align:center;word-break:keep-all}
+.howto li strong{display:block;font-size:12.5px;color:var(--ink);margin-bottom:2px}.howto li b{display:grid;place-items:center;width:22px;height:22px;margin:0 auto 6px;border-radius:50%;background:var(--or,#ff7a1a);color:#fff;font-size:12px}
+.find{margin:18px 0 6px;padding:14px;border-radius:22px;background:linear-gradient(135deg,#fff7ef,#ffe9d6);border:1px solid rgba(196,82,15,.16)}
+.find .fk{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.find .fk span{font-weight:700;font-size:14px}.find .fk small{font-size:11.5px;color:var(--mute)}
+.find .fx{display:block;width:100%;text-align:left;background:#fff;border:0;border-radius:16px;padding:13px 14px;box-shadow:0 6px 18px rgba(196,82,15,.1)}
+.find .fx b{display:block;font-size:16px;margin-bottom:4px}.find .fx span{display:block;font-size:12.5px;color:var(--sub);line-height:1.5}
+.find .fx em{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-style:normal;margin-top:9px}.find .fx em i{font-style:normal;font-size:11px;padding:3px 8px;border-radius:99px;background:#fff1e4;color:#a8440a}
+.find .fx em u{margin-left:auto;text-decoration:none;font-size:12px;font-weight:700;color:var(--or,#ff7a1a)}
+.find .fall{display:block;width:100%;margin-top:10px;background:transparent;border:0;font-size:12.5px;font-weight:600;color:var(--ink);padding:4px}
+.gl dl{margin:0;display:grid;gap:9px}.gl dl div{display:grid;grid-template-columns:62px 1fr;gap:8px;font-size:12.5px;line-height:1.5}.gl dt{font-weight:700}.gl dd{margin:0;color:var(--sub)}
+#cover .inside{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:340px;margin:-8px 0 14px}
+#cover .inside div{background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.7);border-radius:16px;padding:9px 4px;font-size:11px;line-height:1.4;color:var(--sub)}
+#cover .inside b{display:block;font-size:17px;color:var(--ink);font-weight:700;margin-bottom:1px}
+#cover .tease{width:100%;max-width:360px;overflow:hidden;white-space:nowrap;margin:0 0 20px;font-size:12px;color:#a8440a;-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+#cover .tease .tt{display:inline-block;animation:tease 38s linear infinite}
+@keyframes tease{to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){#cover .tease .tt{animation:none}}
+@media (max-height:720px){#cover img{width:42%;margin:14px 0 10px}#cover p{margin-bottom:16px}}
+@media (max-height:620px){#cover .tease{display:none}}
 </style></head>
 <body><div class="phone">
 
@@ -473,6 +498,8 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
   <img src="cover.webp" alt="산타의 운동 비법서 표지">
   <h1>산타의 운동 비법서</h1>
   <p>"새해부터는 자네 혼자서도 할 수 있다네.<br>내 비법을 몽땅 적어 두었지. 쉿!"</p>
+  <div class="inside" aria-label="비법서에 들어 있는 것"><div><b>60</b>가지 운동<br>3D로 돌려 보기</div><div><b>관절</b>각도까지<br>자세 체크</div><div><b>4주</b>내 수준에<br>맞춘 코스</div></div>
+  <div class="tease" aria-hidden="true"><div class="tt">하이 투 로우 케이블 플라이 · 팔로프 프레스 · 힙 쓰러스트 · 페이스 풀 · 스트레이트 암 풀다운 · 케이블 우드찹 · 백 익스텐션 · 버드독 · 로프 오버헤드 익스텐션 · 힙 어브덕션 · 랫 풀다운(V바) · 데드버그 ·&nbsp;</div><div class="tt">하이 투 로우 케이블 플라이 · 팔로프 프레스 · 힙 쓰러스트 · 페이스 풀 · 스트레이트 암 풀다운 · 케이블 우드찹 · 백 익스텐션 · 버드독 · 로프 오버헤드 익스텐션 · 힙 어브덕션 · 랫 풀다운(V바) · 데드버그 ·&nbsp;</div></div>
   <button class="btn gold" id="open">비법서 펼치기</button>
   <form class="gate" id="gate" hidden autocomplete="off">
     <label for="gCode">12월 챌린지에서 받은 교환 코드를 넣어 주게</label>
@@ -492,11 +519,13 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
   <p class="lead" id="todayLead">전신 · 약 45분</p>
   <div class="note"><span>🎅</span><div><b>산타의 한마디</b><br><span id="memo"></span></div></div>
   <div id="lvAsk"></div>
+  <div id="howto"></div>
   <div class="sec" style="margin-top:4px">오늘 컨디션은 어떤가?</div>
   <div class="conds" id="conds"></div>
   <div id="rtBar"></div>
   <div id="list"></div>
   <button class="btn dark finish" id="finishBtn">오늘 운동 마치기</button>
+  <div id="find"></div>
   <button class="libgo" id="libGo"><span class="spines" aria-hidden="true"><i style="--c:#7a2420;height:78%"></i><i style="--c:#2f4a35;height:92%"></i><i style="--c:#c9a46a;height:70%"></i><i style="--c:#26365e;height:86%"></i><i style="--c:#8a5a2e;height:96%"></i><i style="--c:#e6d8bd;height:74%"></i><i style="--c:#5a3420;height:88%"></i><i style="--c:#a8432c;height:80%"></i><i style="--c:#1f4d4a;height:94%"></i></span><span class="lamp"></span><span class="lt"><b>산타의 서고로</b><small>8~12월 웰니스 레터가 꽂혀 있다네</small></span><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></span></button>
 </section>
 
@@ -531,6 +560,7 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
 
   <div class="sec">자세 포인트</div>
   <div class="cues" id="cues"></div>
+  <div id="gloss"></div>
 
   <div data-3d><div class="sec">쓰는 근육 <span style="font-weight:500;color:var(--mute)">· 동작 단계마다 바뀌어요</span></div>
   <div class="card legend" id="legend"></div></div>
@@ -547,7 +577,6 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
   <h2>나의 기록</h2>
   <p class="lead">세트를 체크하고 운동 후 느낌을 알려 주면, 다음 무게를 맞춰 드려요.</p>
   <div class="daysum card" id="daySum"></div>
-  <div class="stat"><div><b id="stW">0</b><span>이번 주 운동</span></div><div><b id="stS">0</b><span>완료한 세트</span></div><div><b id="stK">-</b><span>스쿼트 최고 kg</span></div></div>
   <div class="sec">활동 기록</div>
   <div class="card grow" id="growWeek"></div>
   <div class="card grow" id="growEx"></div>

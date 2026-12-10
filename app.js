@@ -1,5 +1,5 @@
 import { createEngine } from './engine.js';
-import { EX, MUS, MUS_EN, ROLE, WEEKS, PLAN, POOL, ROUTINES, CONDS, SWAPS, FOCUS, GROUPS } from './exercises.js';
+import { EX, MUS, MUS_SCI, ROLE, WEEKS, PLAN, POOL, ROUTINES, CONDS, SWAPS, FOCUS, GROUPS } from './exercises.js';
 import * as P from './progression.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -129,9 +129,10 @@ function renderLvAsk() {
 function renderToday() {
   header(); renderLvAsk();
   const c = cond();
-  $('#conds').innerHTML = Object.entries(CONDS).map(([k, v]) => `<button class="cond ${k === c ? 'on' : ''}" data-c="${k}"><span class="em">${v.em}</span><b>${v.t}</b><span class="lv">${'★'.repeat(v.lv)}<i>${'★'.repeat(3 - v.lv)}</i></span><small>${v.lvT}</small></button>`).join('');
+  $('#conds').innerHTML = Object.entries(CONDS).map(([k, v]) => `<button class="cond ${k === c ? 'on' : ''}" data-c="${k}"><span class="em">${v.em}</span><b>${v.t}</b><span class="lv">${'★'.repeat(v.lv)}<i>${'★'.repeat(3 - v.lv)}</i></span><small>${v.lvT}</small><em class="when">${v.w}</em></button>`).join('');
+  $('#howto').innerHTML = !S.days.length && !Object.keys(S.ex).length ? `<ol class="howto"><li><b>1</b><strong>컨디션 고르기</strong>오늘 할 운동이 나와요</li><li><b>2</b><strong>3D 보고 따라 하기</strong>운동을 누르면 열려요</li><li><b>3</b><strong>세트마다 ✓</strong>다음 무게를 맞춰 줘요</li></ol>` : '';
   $$('#conds .cond').forEach(b => b.onclick = () => { S.cond[today()] = b.dataset.c; save(); renderToday(); });
-  if (!c) { $('#rtBar').innerHTML = ''; $('#list').innerHTML = '<div class="pick">컨디션을 고르면 오늘 할 운동을 골라 주겠네.</div>'; $('#todayLead').textContent = '그날 몸 상태에 맞춰 운동해요'; $('#finishBtn').style.display = 'none'; return; }
+  if (!c) { $('#rtBar').innerHTML = ''; $('#list').innerHTML = '<div class="pick">컨디션을 고르면 오늘 할 운동을 골라 주겠네.</div>'; $('#todayLead').textContent = '그날 몸 상태에 맞춰 운동해요'; $('#finishBtn').style.display = 'none'; renderFind([]); return; }
   $('#finishBtn').style.display = '';
   const rk = routineToday(), R = ROUTINES[rk], C = CONDS[c], f = focusToday();
   $('#todayLead').textContent = rk === 'easy' ? '가볍게 걷고 풀어 주는 날 · 약 35분' : (c === 'normal' ? FOCUS[f].name + ' · 한 세트씩 덜어서 · 약 35분' : FOCUS[f].lead);
@@ -146,14 +147,28 @@ function renderToday() {
   const pn = why.length ? `<div class="painnote">🩹 ${iga([...new Set(why.map(x => PAIN[x[2]].n))].join('·'))} 불편하다고 해서 ${why.map(x => `<b>${EX[x[0]].name}</b> 대신 <b>${euro(EX[x[1]].name)}</b>`).join(', ')} 바꿨다네. 통증이 계속되면 운동 전에 트레이너나 병원과 먼저 상의하게.</div>` : '';
   $('#list').innerHTML = pn + IT.items.map((k, i) => exRow([k], i)).join('') + (IT.extra.length && c === 'fresh' ? `<div class="xtra"><b>＋ 여유 있으면 (선택)</b><span>안 해도 오늘 운동은 완료돼요</span></div>` + IT.extra.map((k, i) => exRow([k], IT.items.length + i)).join('') : '');
   bindEx($('#list'));
+  renderFind(IT.items.concat(IT.extra));
+}
+/* 오늘의 숨은 비법: 아직 안 열어 본 운동을 하루 하나씩 꺼내 보여 줘요 */
+function renderFind(skip) {
+  const box = $('#find'); if (!box) return;
+  const opened = S.opened || {}, all = Object.keys(EX).filter(k => !EX[k].guide && !skip.includes(k));
+  const fresh = all.filter(k => !opened[k] && !(S.ex[k] && S.ex[k].hist.length)), pool = fresh.length ? fresh : all;
+  const seed = [...today()].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), k = pool[seed % pool.length], e = EX[k]; if (!e) { box.innerHTML = ''; return; }
+  const r = e.roles ? e.roles(e.conc || 'up') : {}, mus = Object.keys(r).filter(m => r[m] === 'T' || r[m] === 'R').slice(0, 3).map(m => MUS[m]);
+  const seenN = Object.keys(EX).filter(x => opened[x] || (S.ex[x] && S.ex[x].hist.length)).length, total = Object.keys(EX).length;
+  box.innerHTML = `<div class="find"><div class="fk"><span>🎁 오늘의 숨은 비법</span><small>${seenN} / ${total}가지 펼쳐 봄</small></div>
+  <button class="fx" data-ex="${k}"><b>${e.name}</b><span>${e.desc}</span><em>${mus.map(m => `<i>${m}</i>`).join('')}<u>3D로 보기 ›</u></em></button>
+  <button class="fall" id="findAll">부위별로 ${total}가지 운동 모두 둘러보기 →</button></div>`;
+  box.querySelector('.fx').onclick = () => openEx(k); $('#findAll').onclick = () => show('map');
 }
 function exRow([k, meta, mus], i) {
   const e = EX[k];
   if (e) {
     const prim = Object.entries(e.roles(e.conc || (e.quad ? 'cat' : 'up'))).filter(([, r]) => r === 'R' || r === 'T').map(([m]) => m);
     const h = todayHist(k), dn = doneCount(k), ss = setsOf(k);
-    const rx = e.track === 'weight' ? `${ss} × ${(h && h.reps) || (S.ex[k] && S.ex[k].reps) || 10}${(S.ex[k] && S.ex[k].w != null) ? ' · ' + S.ex[k].w + 'kg' : ''}` : `${ss}세트 × ${e.reps}`;
-    return `<button class="ex" data-ex="${k}"><span class="num ${dn >= ss ? 'done' : ''}">${dn >= ss ? '✓' : i + 1}</span><span><div class="nm">${e.name}</div><div class="meta">${rx} · ${prim.map(m => `<span><i class="dot"></i>${MUS[m]}</span>`).join(' ')}${dn && dn < ss ? ` · <b style="color:var(--green)">${dn}/${ss}세트</b>` : ''}</div></span><span class="go">${e.guide ? '타이머' : '3D 동작'}</span></button>`;
+    const rx = e.track === 'weight' ? `${ss}세트 × ${(h && h.reps) || (S.ex[k] && S.ex[k].reps) || 10}회${(S.ex[k] && S.ex[k].w != null) ? ' · ' + S.ex[k].w + 'kg' : ''}` : `${ss}세트 × ${e.reps}`;
+    return `<button class="ex" data-ex="${k}"><span class="num ${dn >= ss ? 'done' : ''}">${dn >= ss ? '✓' : i + 1}</span><span><div class="nm">${e.name}</div><div class="meta">${rx} · ${prim.map(m => `<span><i class="dot"></i>${MUS[m]}</span>`).join(' ')}${dn && dn < ss ? ` · <b style="color:var(--green)">${dn}/${ss}세트</b>` : ''}</div></span><span class="go arr" aria-hidden="true">›</span></button>`;
   }
   return `<div class="ex soon"><span class="num">${i + 1}</span><span><div class="nm">${k}</div><div class="meta">${meta ? meta + ' · ' : ''}${(mus || []).map(m => `<span><i class="dot" style="background:var(--mute)"></i>${MUS[m]}</span>`).join(' ')}</div></span><span class="go soon">곧 추가</span></div>`;
 }
@@ -235,7 +250,7 @@ function renderHold(id, e) {
   });
 }
 function openEx(id) {
-  cur = id; const e = EX[id];
+  cur = id; const e = EX[id]; S.opened = S.opened || {}; S.opened[id] = 1;
   $('#dName').textContent = e.name;
   $('#s-detail').classList.toggle('guide', !!e.guide); stopGuide();
   if (e.guide) renderGuide(e);
@@ -244,12 +259,23 @@ function openEx(id) {
   $('#setupWrap').hidden = !e.setup; if (e.setup) $('#setupT').textContent = e.setup.title || '머신 세팅';
   $('#setup').innerHTML = e.setup ? `<ol>${e.setup.steps.map(x => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ol>${e.setup.tip ? `<div class="tip">💡 ${e.setup.tip}</div>` : ''}` : '';
   $('#cues').innerHTML = e.cues.map((c, i) => `<div class="cue"><b>${i + 1}</b><span>${c}</span></div>`).join('');
+  renderGloss(e);
   $('#swap').innerHTML = e.swap.map(s => { const w = SWAPS[s] || {}; return `<button class="chip swapc" data-s="${s}">${s}${w.to ? ' <b>3D ›</b>' : ' <b>방법 ›</b>'}</button>`; }).join('');
   $$('#swap .swapc').forEach(b => b.onclick = () => openSwap(b.dataset.s)); $('#swapSec').hidden = $('#swap').hidden = !e.swap.length;
   $('#mBtn').classList.remove('on'); $('#mcue').classList.remove('on'); $('#mcue').textContent = '✕ ' + (e.mcue || '');
   legendKey = '';
   if (eng && eng.S.ex !== id) eng.__seen = false;
   save(); renderLogbox(); show('detail');
+}
+/* 낯선 말 풀이: 이 운동 설명에 나온 말만 골라 한 줄씩 */
+const GLOSS = [['골반', '허리 아래 엉덩이뼈 전체. "골반을 세워요" = 엉덩이를 뒤로 빼지도, 말아 넣지도 않게'], ['날개뼈', '등 뒤 양쪽의 넓적한 뼈(견갑골). 팔을 따라 위아래·앞뒤로 움직여요'],
+  ['쇄골', '목 아래 양쪽으로 가로지르는 뼈'], ['흉추', '등 윗부분(가슴 뒤쪽) 등뼈'], ['고관절', '허벅지와 골반이 만나는 엉덩이 관절'], ['햄스트링', '허벅지 뒤쪽 근육'],
+  ['코어', '배·옆구리·등허리를 둘러싼 몸통 근육'], ['오버핸드', '손등이 위·앞을 보게 잡기'], ['언더핸드', '손바닥이 위·몸 쪽을 보게 잡기'], ['뉴트럴', '손바닥끼리 마주 보게 잡기'],
+  ['스미스', '바가 레일을 따라 위아래로만 움직이는 기구. 균형 잡기가 쉬워요'], ['케이블', '줄에 손잡이를 달아 당기는 기구. 도르래 높이를 바꿀 수 있어요'], ['반동', '몸을 흔들어 그 힘으로 드는 것'], ['원판', '바에 끼우는 둥근 무게판']];
+function renderGloss(e) {
+  const txt = JSON.stringify([e.name, e.desc, e.cues, e.setup, e.hold, e.mcue, e.phases, (e.checks || []).map(c => [c[0], c[2]])]);
+  const hit = GLOSS.filter(([w]) => txt.includes(w));
+  $('#gloss').innerHTML = hit.length ? `<details class="fold gl"><summary class="sec"><span>📖 낯선 말 풀이 <span class="fh">· ${hit.map(x => x[0]).join(' · ')}</span></span><i class="chev"></i></summary><div class="card"><dl>${hit.map(([w, d]) => `<div><dt>${w}</dt><dd>${d}</dd></div>`).join('')}</dl></div></details>` : '';
 }
 /* 3D 화면 높이: 아래 세트 바·메뉴에 '흔한 실수 보기' 버튼이 가리지 않게 화면 높이에 맞춰 */
 function fitViewer() {
@@ -372,7 +398,7 @@ function onFrame({ ex, ph, i, roles, q }) {
   const k = JSON.stringify(roles);
   if (k !== legendKey) {
     legendKey = k;
-    $('#legend').innerHTML = ['T', 'R', 'B', 'G'].map(r => { const ms = Object.entries(roles).filter(([, x]) => x === r).map(([m]) => m); return ms.length ? `<div class="row"><span class="tagc" style="background:${ROLE[r].c}">${ROLE[r].t}</span><span>${ms.map(m => MUS[m]).join(' · ')}<br><small>${ms.map(m => MUS_EN[m]).join(' / ')}</small></span></div>` : ''; }).join('');
+    $('#legend').innerHTML = ['T', 'R', 'B', 'G'].map(r => { const ms = Object.entries(roles).filter(([, x]) => x === r).map(([m]) => m); return ms.length ? `<div class="row"><span class="tagc" style="background:${ROLE[r].c}">${ROLE[r].t}</span><span>${ms.map(m => MUS[m]).join(' · ')}<br><small>${ms.map(m => MUS_SCI[m]).join(' · ')}</small></span></div>` : ''; }).join('');
   }
 }
 
@@ -558,7 +584,7 @@ function renderSel() {
   }
   if (!sel) { b.innerHTML = ''; return; }
   const list = POOL.filter(([, ms]) => ms.includes(sel));
-  b.innerHTML = `<div class="ttl"><b>${MUS[sel] || sel}</b><small>${MUS_EN[sel] || ''}</small></div>` + (list.length ? list.map(([k, ms], i) => exRow([k, '', ms], i)).join('') : '<p class="lead">이 부위 운동은 곧 추가될 거라네.</p>');
+  b.innerHTML = `<div class="ttl"><b>${MUS[sel] || sel}</b><small>${MUS_SCI[sel] || ''}</small></div>` + (list.length ? list.map(([k, ms], i) => exRow([k, '', ms], i)).join('') : '<p class="lead">이 부위 운동은 곧 추가될 거라네.</p>');
   bindEx(b);
 }
 
@@ -596,7 +622,7 @@ function renderDaySum() {
   <div class="tiles"><div><small>들어 올린 무게(총합)</small>${D.vol || !D.sets ? `<b>${D.vol.toLocaleString()}<em> kg</em></b>` : '<div class="bw">운동 화면에서 무게를 적으면 계산돼요</div>'}</div>
   <div><small>소모 칼로리(추정)</small>${S.bw ? `<b>${D.kcal ?? 0}<em> kcal</em></b><button class="bwx" id="bwX">${S.bw}kg 기준 · 바꾸기</button>` : `<div class="bw">몸무게 <input id="bwIn" inputmode="decimal" placeholder="kg" aria-label="몸무게"> kg</div>`}</div>
   <div class="wide"><small>오늘 가장 많이 일한 근육</small><div class="mus">${D.top.length ? D.top.map(m => `<span>${m}</span>`).join('') : '<span>세트를 체크하면 보여요</span>'}</div></div></div>
-  <p class="fine">칼로리는 운동 강도(MET)×몸무게×운동 시간으로 계산한 대략값이에요. 근육이 몇 kg 늘었는지는 하루 운동으로 잴 수 없어서, 대신 오늘 자극한 근육을 보여 드려요. 근육량 변화는 테크노짐 체크업으로 확인해 보세요.</p>`;
+  <p class="fine">칼로리는 몸무게와 운동 시간으로 낸 대략값이에요. 근육량 변화는 테크노짐 체크업으로 확인해 보세요.</p>`;
   $$('#daySum .days button').forEach(b => b.onclick = () => { sumDay = b.dataset.d; renderDaySum(); });
   const bx = $('#bwX'); if (bx) bx.onclick = () => { S.bw = null; save(); renderDaySum(); setTimeout(() => $('#bwIn') && $('#bwIn').focus(), 50); };
   const bw = $('#bwIn'); if (bw) bw.onchange = () => { const v = parseFloat(bw.value); if (v > 25 && v < 250) { S.bw = v; save(); renderDaySum(); } };
@@ -705,7 +731,6 @@ function renderLog() {
   const t = today(), wk = S.days.filter(d => { const g = P.daysBetween(d, t); return g >= 0 && g < 7; }).length;
   let sets = 0; for (const id in S.ex) for (const h of S.ex[id].hist) sets += h.checks.filter(Boolean).length;
   const sq = S.ex.squat ? Math.max(0, ...S.ex.squat.hist.filter(h => h.done && h.w).map(h => h.w)) : 0;
-  $('#stW').textContent = wk + '일'; $('#stS').textContent = sets; $('#stK').textContent = sq || '-';
   const md = P.mode(S, t);
   $('#modeNote').innerHTML = !S.days.length ? `아직 첫 운동 전이라네. <b>${LEVELS[lv()].em} ${LEVELS[lv()].name} 코스</b>로 시작하고, 세트를 체크하고 운동 후 느낌을 알려 주면 다음 무게를 맞춰 주겠네. 올릴 땐 <b>횟수 먼저(+2회), 12회가 되면 무게 한 단계</b>라네.` : (S.pace === 'auto' ? `최근 2주 출석을 보니 <b>${md === 'steady' ? '꾸준 모드' : '천천히 모드'}</b>라네. ` : `직접 고른 <b>${P.PACE[S.pace]}</b> 속도라네. `) +
     (md === 'steady' ? '같은 무게로 두 번 연속 깔끔하게 해내거나, "쉬웠어요"가 나오면 바로 올려 주겠네.' : '같은 무게로 두 번 연속 해내고 여유가 있을 때, 또는 3주 차에 한 단계 올리겠네.') +
