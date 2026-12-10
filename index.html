@@ -489,6 +489,22 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
 @media (prefers-reduced-motion:reduce){#cover .tease .tt{animation:none}}
 @media (max-height:720px){#cover img{width:42%;margin:14px 0 10px}#cover p{margin-bottom:16px}}
 @media (max-height:620px){#cover .tease{display:none}}
+
+/* 현장 UX: 재방문·교체·지난번 무게·오늘 화면 줄이기 */
+#cover.now{transition:none}
+.note.memo{padding:10px 14px;font-size:13px;line-height:1.5;align-items:center}
+.exw{position:relative}.exw .ex{padding-right:74px}
+.exw .exsw{position:absolute;right:36px;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:14px;border:1px solid rgba(29,26,24,.14);background:rgba(255,255,255,.75);font-size:15px;line-height:1;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.exw .exsw small{font-size:9.5px;color:var(--sub);font-weight:600}
+.exw .ex .go.arr{position:absolute;right:14px;top:50%;transform:translateY(-50%)}
+.ex .meta .last{color:var(--ink)}.ex .meta .last b{color:var(--or,#ff7a1a)}
+.ex .mtag{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ex .mtag i{font-style:normal;font-size:11px;padding:2px 8px;border-radius:99px;background:#fff1e4;color:#a8440a}
+.conds.mini{display:block;margin-bottom:10px}
+.condmini{display:flex;align-items:center;gap:8px;width:100%;padding:11px 14px;border-radius:18px;background:#fff;border:1px solid var(--gb,var(--line));font-size:14px;text-align:left}
+.condmini span{font-size:20px}.condmini small{color:var(--sub);font-size:12px}.condmini u{margin-left:auto;text-decoration:none;font-size:12px;font-weight:600;color:var(--or,#ff7a1a)}
+.swlist{display:grid;gap:8px;margin-top:12px}.swlist button{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:#fff}
+.swlist b{display:block;font-size:15px}.swlist span{font-size:12px;color:var(--sub)}.swlist .back{background:#fff4ec}
+.rt.slim{padding:12px 14px}.rt.slim p{display:flex;align-items:center;margin:0 0 10px;font-size:13px;color:var(--sub)}.rt.slim .wk{margin-left:auto;font-size:12px;font-weight:600;color:var(--ink)}
 </style></head>
 <body><div class="phone">
 
@@ -512,15 +528,15 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
 
 <section id="onb" hidden aria-live="polite"><div class="onb-in"><div class="onb-top"><span class="tag">SANTA'S CHECK-UP</span><div class="onb-dots" id="onbDots"></div></div><div id="onbBody"></div><button class="onb-skip" id="onbSkip">건너뛰기</button></div></section>
 
-<header class="top"><div class="brand"><b>산타의 비법서</b> · 새해 4주 플랜</div><span class="pill" id="weekPill">1주차</span></header>
+<header class="top"><div class="brand"><b>산타의 비법서</b> · 4주 플랜</div><span class="pill" id="weekPill">1주차</span></header>
 <main>
 <section class="scr on" id="s-today">
   <h2>오늘의 운동</h2>
   <p class="lead" id="todayLead">전신 · 약 45분</p>
-  <div class="note"><span>🎅</span><div><b>산타의 한마디</b><br><span id="memo"></span></div></div>
+  <div class="note memo"><span>🎅</span><div id="memo"></div></div>
   <div id="lvAsk"></div>
   <div id="howto"></div>
-  <div class="sec" style="margin-top:4px">오늘 컨디션은 어떤가?</div>
+  <div class="sec" id="condSec" style="margin-top:4px">오늘 컨디션은 어떤가?</div>
   <div class="conds" id="conds"></div>
   <div id="rtBar"></div>
   <div id="list"></div>

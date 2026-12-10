@@ -38,6 +38,7 @@ function itemsOf(rk) {   // 오늘 할 운동: 루틴 + 코스 + 불편한 곳�
     const swap = (map, why) => { items = items.map(k => { const to = map[k]; if (to && EX[to]) { subs.push([k, to, why]); return to; } return k; }); extra = extra.filter(k => !map[k]); };
     if (lv() === 1 && week() <= 2) swap(LV1_SUB, 'lv');
     for (const p of S.pain || []) if (PAIN[p]) swap(PAIN[p].sub, p);
+    const mine = (S.swapT || {})[today()]; if (mine) swap(mine, 'me');
     items = items.filter((k, i) => items.indexOf(k) === i);
     if (lv() === 1 && items.length > 4) items.splice(3, 1);
     if (lv() === 3 && extra.length) { const x = extra.find(k => !items.includes(k)); if (x) { items.push(x); extra = extra.filter(k => k !== x); } }
@@ -126,27 +127,31 @@ function renderLvAsk() {
 }
 
 /* ---------- 오늘 ---------- */
+let condOpen = false;
 function renderToday() {
   header(); renderLvAsk();
   const c = cond();
-  $('#conds').innerHTML = Object.entries(CONDS).map(([k, v]) => `<button class="cond ${k === c ? 'on' : ''}" data-c="${k}"><span class="em">${v.em}</span><b>${v.t}</b><span class="lv">${'★'.repeat(v.lv)}<i>${'★'.repeat(3 - v.lv)}</i></span><small>${v.lvT}</small><em class="when">${v.w}</em></button>`).join('');
-  $('#howto').innerHTML = !S.days.length && !Object.keys(S.ex).length ? `<ol class="howto"><li><b>1</b><strong>컨디션 고르기</strong>오늘 할 운동이 나와요</li><li><b>2</b><strong>3D 보고 따라 하기</strong>운동을 누르면 열려요</li><li><b>3</b><strong>세트마다 ✓</strong>다음 무게를 맞춰 줘요</li></ol>` : '';
-  $$('#conds .cond').forEach(b => b.onclick = () => { S.cond[today()] = b.dataset.c; save(); renderToday(); });
+  const mini = c && !condOpen; $('#condSec').hidden = mini;
+  $('#conds').className = mini ? 'conds mini' : 'conds';
+  $('#conds').innerHTML = mini ? `<button class="condmini" id="condMini"><span>${CONDS[c].em}</span><b>${CONDS[c].t}</b><small>${CONDS[c].lvT}</small><u>컨디션 바꾸기</u></button>` : Object.entries(CONDS).map(([k, v]) => `<button class="cond ${k === c ? 'on' : ''}" data-c="${k}"><span class="em">${v.em}</span><b>${v.t}</b><span class="lv">${'★'.repeat(v.lv)}<i>${'★'.repeat(3 - v.lv)}</i></span><small>${v.lvT}</small><em class="when">${v.w}</em></button>`).join('');
+  $('#howto').innerHTML = !c && !S.days.length && !Object.keys(S.ex).length ? `<ol class="howto"><li><b>1</b><strong>컨디션 고르기</strong>오늘 할 운동이 나와요</li><li><b>2</b><strong>3D 보고 따라 하기</strong>운동을 누르면 열려요</li><li><b>3</b><strong>세트마다 ✓</strong>다음 무게를 맞춰 줘요</li></ol>` : '';
+  $$('#conds .cond').forEach(b => b.onclick = () => { S.cond[today()] = b.dataset.c; condOpen = false; save(); renderToday(); });
+  if ($('#condMini')) $('#condMini').onclick = () => { condOpen = true; renderToday(); };
   if (!c) { $('#rtBar').innerHTML = ''; $('#list').innerHTML = '<div class="pick">컨디션을 고르면 오늘 할 운동을 골라 주겠네.</div>'; $('#todayLead').textContent = '그날 몸 상태에 맞춰 운동해요'; $('#finishBtn').style.display = 'none'; renderFind([]); return; }
   $('#finishBtn').style.display = '';
   const rk = routineToday(), R = ROUTINES[rk], C = CONDS[c], f = focusToday();
   $('#todayLead').textContent = rk === 'easy' ? '가볍게 걷고 풀어 주는 날 · 약 35분' : (c === 'normal' ? FOCUS[f].name + ' · 한 세트씩 덜어서 · 약 35분' : FOCUS[f].lead);
   const alt = rk === f + 'A' ? f + 'B' : f + 'A';
   $('#rtBar').innerHTML = (rk !== 'easy' ? `<div class="focus">${Object.entries(FOCUS).map(([k, v]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${v.name}</button>`).join('')}</div>` : '') +
-    `<div class="rt"><div class="t"><span style="color:var(--gold)">${'★'.repeat(C.lv)}</span>${R.name}<span class="wk">이번 주 ${thisWeek()}/${goal()}회</span></div><p>${R.focus} · ${C.d}</p>` +
+    (rk === 'easy' ? `<div class="rt"><div class="t">${R.name}<span class="wk">이번 주 ${thisWeek()}/${goal()}회</span></div><p>${R.focus}</p>` : `<div class="rt slim"><p>${R.focus}<span class="wk">이번 주 ${thisWeek()}/${goal()}회</span></p>`) +
     (rk !== 'easy' ? `<div class="sw2"><button id="altBtn">↻ 다른 구성으로 바꾸기</button><button id="mapBtn">부위별로 고르기 →</button></div>` : '') + '</div>';
   $$('#rtBar .focus button').forEach(b => b.onclick = () => { S.fPick = S.fPick || {}; S.fPick[today()] = b.dataset.f; S.focusPref = b.dataset.f; S.focusUser = 1; save(); renderToday(); });
   if ($('#altBtn')) $('#altBtn').onclick = () => { S.rtPick = S.rtPick || {}; S.rtPick[today()] = alt; save(); renderToday(); };
   if ($('#mapBtn')) $('#mapBtn').onclick = () => show('map');
-  const IT = itemsOf(rk), why = lastSubs.filter(x => x[2] !== 'lv');
+  const IT = itemsOf(rk), why = lastSubs.filter(x => PAIN[x[2]]);
   const pn = why.length ? `<div class="painnote">🩹 ${iga([...new Set(why.map(x => PAIN[x[2]].n))].join('·'))} 불편하다고 해서 ${why.map(x => `<b>${EX[x[0]].name}</b> 대신 <b>${euro(EX[x[1]].name)}</b>`).join(', ')} 바꿨다네. 통증이 계속되면 운동 전에 트레이너나 병원과 먼저 상의하게.</div>` : '';
-  $('#list').innerHTML = pn + IT.items.map((k, i) => exRow([k], i)).join('') + (IT.extra.length && c === 'fresh' ? `<div class="xtra"><b>＋ 여유 있으면 (선택)</b><span>안 해도 오늘 운동은 완료돼요</span></div>` + IT.extra.map((k, i) => exRow([k], IT.items.length + i)).join('') : '');
-  bindEx($('#list'));
+  $('#list').innerHTML = pn + IT.items.map((k, i) => exRow([k], i, IT.items)).join('') + (IT.extra.length && c === 'fresh' ? `<div class="xtra"><b>＋ 여유 있으면 (선택)</b><span>안 해도 오늘 운동은 완료돼요</span></div>` + IT.extra.map((k, i) => exRow([k], IT.items.length + i, IT.items.concat(IT.extra))).join('') : '');
+  bindEx($('#list')); $$('#list .exsw').forEach(b => b.onclick = ev => { ev.stopPropagation(); openRowSwap(b.dataset.sw, IT.items.concat(IT.extra)); });
   renderFind(IT.items.concat(IT.extra));
 }
 /* 오늘의 숨은 비법: 아직 안 열어 본 운동을 하루 하나씩 꺼내 보여 줘요 */
@@ -162,13 +167,37 @@ function renderFind(skip) {
   <button class="fall" id="findAll">부위별로 ${total}가지 운동 모두 둘러보기 →</button></div>`;
   box.querySelector('.fx').onclick = () => openEx(k); $('#findAll').onclick = () => show('map');
 }
-function exRow([k, meta, mus], i) {
+const lastOf = k => { const H = (S.ex[k] && S.ex[k].hist || []).filter(h => h.d < today() && h.w != null && h.checks.some(Boolean)); return H.length ? H.reduce((a, b) => (b.d >= a.d ? b : a)) : null; };
+function swapCands(k, taken) {   // 같은 부위를 쓰는 3D 운동 중 오늘 목록에 없는 것
+  const e = EX[k], out = [];
+  for (const n of e.swap || []) { const to = SWAPS[n] && SWAPS[n].to; if (to && EX[to] && to !== k && !taken.includes(to) && !out.includes(to)) out.push(to); }
+  const r = e.roles ? e.roles(e.conc || 'up') : {}, main = Object.keys(r).filter(m => r[m] === 'T');
+  for (const [id, ms] of POOL) { if (out.length >= 4) break; if (id !== k && EX[id] && !EX[id].guide && !taken.includes(id) && !out.includes(id) && ms[0] && main.includes(ms[0]) && EX[id].track === e.track) out.push(id); }
+  return out.slice(0, 4);
+}
+function openRowSwap(k, taken) {
+  const T = (S.swapT = S.swapT || {}), mine = (T[today()] = T[today()] || {}), from = Object.keys(mine).find(f => mine[f] === k);
+  const C = swapCands(k, taken), box = $('#sheetIn'), musOf = id => { const r = EX[id].roles ? EX[id].roles(EX[id].conc || 'up') : {}; return Object.keys(r).filter(m => r[m] === 'T' || r[m] === 'R').slice(0, 3).map(m => MUS[m]).join(' · '); };
+  box.innerHTML = `<h3>${EX[k].name} 대신</h3><p class="s">기구가 차 있으면 같은 부위를 쓰는 운동으로 오늘만 바꿔 주겠네.</p>
+    <div class="swlist">${C.map(id => `<button data-to="${id}"><b>${EX[id].name}</b><span>${musOf(id)}</span></button>`).join('') || '<p class="s">바꿀 만한 운동이 없다네. 잠깐 기다렸다 하게.</p>'}
+    ${from ? `<button data-to="${from}" class="back"><b>↺ 원래대로: ${EX[from].name}</b></button>` : ''}</div>
+    <button class="btn" id="sx" style="width:100%;margin-top:10px">닫기</button>`;
+  $('#sheet').classList.add('on'); $('#sx').onclick = closeSheet;
+  box.querySelectorAll('.swlist button').forEach(b => b.onclick = () => { const to = b.dataset.to;
+    if (from) { if (to === from) delete mine[from]; else mine[from] = to; } else mine[k] = to;
+    save(); closeSheet(); renderToday(); });
+}
+function exRow([k, meta, mus], i, taken) {
   const e = EX[k];
   if (e) {
     const prim = Object.entries(e.roles(e.conc || (e.quad ? 'cat' : 'up'))).filter(([, r]) => r === 'R' || r === 'T').map(([m]) => m);
     const h = todayHist(k), dn = doneCount(k), ss = setsOf(k);
-    const rx = e.track === 'weight' ? `${ss}세트 × ${(h && h.reps) || (S.ex[k] && S.ex[k].reps) || 10}회${(S.ex[k] && S.ex[k].w != null) ? ' · ' + S.ex[k].w + 'kg' : ''}` : `${ss}세트 × ${e.reps}`;
-    return `<button class="ex" data-ex="${k}"><span class="num ${dn >= ss ? 'done' : ''}">${dn >= ss ? '✓' : i + 1}</span><span><div class="nm">${e.name}</div><div class="meta">${rx} · ${prim.map(m => `<span><i class="dot"></i>${MUS[m]}</span>`).join(' ')}${dn && dn < ss ? ` · <b style="color:var(--green)">${dn}/${ss}세트</b>` : ''}</div></span><span class="go arr" aria-hidden="true">›</span></button>`;
+    const L = e.track === 'weight' ? lastOf(k) : null, rec = S.ex[k] && S.ex[k].w;
+    const wt = L ? ` · <span class="last">지난번 ${L.w}kg${rec != null && rec !== L.w ? ` → <b>${rec}kg</b>` : ''}</span>` : rec != null ? ` · ${rec}kg` : '';
+    const rx = e.track === 'weight' ? `${ss}세트 × ${(h && h.reps) || (S.ex[k] && S.ex[k].reps) || 10}회${wt}` : `${ss}세트 × ${e.reps}`;
+    const canSw = taken && !e.guide && swapCands(k, taken).length;
+    const row = `<button class="ex" data-ex="${k}"><span class="num ${dn >= ss ? 'done' : ''}">${dn >= ss ? '✓' : i + 1}</span><span><div class="nm">${e.name}</div><div class="meta">${rx}${dn && dn < ss ? ` · <b style="color:var(--green)">${dn}/${ss}세트</b>` : ''}</div><div class="mtag">${prim.map(m => `<i>${MUS[m]}</i>`).join('')}</div></span><span class="go arr" aria-hidden="true">›</span></button>`;
+    return canSw ? `<div class="exw">${row}<button class="exsw" data-sw="${k}" aria-label="${e.name} 다른 운동으로 바꾸기">⇄<small>교체</small></button></div>` : row;
   }
   return `<div class="ex soon"><span class="num">${i + 1}</span><span><div class="nm">${k}</div><div class="meta">${meta ? meta + ' · ' : ''}${(mus || []).map(m => `<span><i class="dot" style="background:var(--mute)"></i>${MUS[m]}</span>`).join(' ')}</div></span><span class="go soon">곧 추가</span></div>`;
 }
@@ -222,6 +251,7 @@ function initGate() {
   };
 }
 initGate();
+if (unlocked() && !needOnb()) { $('#cover').classList.add('hide', 'now'); boot(); }   // 다시 온 사람은 표지 없이 바로 오늘 운동
 
 /* ---------- 운동 상세 ---------- */
 /* 그립 그림: 위에서 본 어깨·손 너비 + 미는 방향 화살표 + 손목 일직선 */
