@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const KEY = 'santa-app-v1';
 let S; try { S = JSON.parse(localStorage.getItem(KEY)) || P.newState(); } catch (e) { S = P.newState(); }
 S.cond = S.cond || {}; S.rt = S.rt || {};
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+const save = () => { S.mt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } pushCloud(); };
 if (!S.gripV2) { if (S.grip) delete S.grip.chest; S.gripV2 = 1; save(); }   // 체스트 프레스 기본 = 가로 손잡이
 const today = () => window.__today || P.ymd(Date.now());
 
@@ -152,7 +152,7 @@ function renderToday() {
   const pn = why.length ? `<div class="painnote">🩹 ${iga([...new Set(why.map(x => PAIN[x[2]].n))].join('·'))} 불편하다고 해서 ${why.map(x => `<b>${EX[x[0]].name}</b> 대신 <b>${euro(EX[x[1]].name)}</b>`).join(', ')} 바꿨다네. 통증이 계속되면 운동 전에 트레이너나 병원과 먼저 상의하게.</div>` : '';
   $('#list').innerHTML = pn + IT.items.map((k, i) => exRow([k], i, IT.items)).join('') + (IT.extra.length && c === 'fresh' ? `<div class="xtra"><b>＋ 여유 있으면 (선택)</b><span>안 해도 오늘 운동은 완료돼요</span></div>` + IT.extra.map((k, i) => exRow([k], IT.items.length + i, IT.items.concat(IT.extra))).join('') : '');
   bindEx($('#list')); $$('#list .exsw').forEach(b => b.onclick = ev => { ev.stopPropagation(); openRowSwap(b.dataset.sw, IT.items.concat(IT.extra)); });
-  renderFind(IT.items.concat(IT.extra));
+  renderFind(IT.items.concat(IT.extra)); renderAcct();
 }
 /* 오늘의 숨은 비법: 아직 안 열어 본 운동을 하루 하나씩 꺼내 보여 줘요 */
 function renderFind(skip) {
@@ -251,6 +251,50 @@ function initGate() {
   };
 }
 initGate();
+/* ---------- 로그인(구글·카카오) + 기록 저장: 4WEEKS와 같은 Supabase 프로젝트, 산타 전용 표(santa_state)에 따로 저장 ---------- */
+const SB_URL = 'https://ogyrrymgdviqbxnsjrpw.supabase.co', SB_KEY = 'sb_publishable_IPkxouOHtyTU4oG_HHvv2A_fhVl3ZMJ';
+const SSO_READY = /^localhost$|^127\./.test(location.hostname);   // Supabase에 이 사이트 주소(Redirect URL)를 등록하면 true로 바꿔 회원에게 열기
+const CLOUD_OK = SSO_READY;   // 관리자 미리보기(claude.ai)에서는 로그인 숨김
+var sb = null, sbUser = null, pushT = null;
+async function sbInit() {
+  if (!CLOUD_OK) return renderAcct();
+  try {
+    if (!window.supabase) await new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'lib/supabase.js'; t.onload = ok; t.onerror = no; document.head.appendChild(t); });   // 같은 사이트에 둔 파일(외부 CDN 안 씀)
+    const { createClient } = window.supabase;
+    sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
+    const { data } = await sb.auth.getSession(); await onAuth(data.session);
+    sb.auth.onAuthStateChange((ev, ses) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') setTimeout(() => onAuth(ses), 0); });
+  } catch (e) { console.warn('login unavailable', e); }
+  renderAcct();
+}
+async function onAuth(ses) { const u = (ses && ses.user) || null; if ((u && u.id) === (sbUser && sbUser.id)) return renderAcct(); sbUser = u; if (u) await pullCloud(); renderAcct(); }
+async function pullCloud() {
+  const { data, error } = await sb.from('santa_state').select('data').eq('user_id', sbUser.id).maybeSingle(); if (error) return;
+  const R = data && data.data, localEmpty = !S.days.length && !Object.keys(S.ex).length;
+  if (R && (localEmpty || (R.mt || 0) > (S.mt || 0))) {   // 서버 기록이 더 최신이면 가져오기
+    const key = R.santaKey; delete R.santaKey; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, R);
+    try { localStorage.setItem(KEY, JSON.stringify(S)); if (key) localStorage.setItem(KEY_LS, key); } catch (e) { }
+    if (!$('#gate').hidden && unlocked()) { $('#gate').hidden = true; $('#open').hidden = false; enterApp(); }
+    header(); renderToday(); if (screen === 'log') renderLog();
+  } else pushCloud(true);
+}
+function pushCloud(now) {
+  if (!sb || !sbUser) return; clearTimeout(pushT);
+  pushT = setTimeout(() => { const d = { ...S }; try { d.santaKey = localStorage.getItem(KEY_LS) || undefined; } catch (e) { }
+    sb.from('santa_state').upsert({ user_id: sbUser.id, data: d, updated_at: new Date().toISOString() }).then(r => { if (r.error) console.warn('save failed', r.error.message); }); }, now ? 0 : 1500);
+}
+const login = p => sb && sb.auth.signInWithOAuth({ provider: p, options: { redirectTo: location.origin + location.pathname } });
+const ssoBtns = () => `<button class="sso g" data-p="google"><i>G</i>구글로 로그인</button><button class="sso k" data-p="kakao"><i>💬</i>카카오로 로그인</button>`;
+function renderAcct() {
+  const on = CLOUD_OK && sb, el = $('#acct'), ban = $('#saveBan'), gs = $('#gSso');
+  if (gs) { gs.hidden = !on; gs.innerHTML = on ? `<p>폰을 바꿨거나 이미 코드를 넣었다면</p><div>${ssoBtns()}</div>` : ''; }
+  if (el) el.innerHTML = !on ? '' : sbUser ? `<div class="acct on"><b>☁️ 기록이 저장되고 있습니다</b><span>${(sbUser.email || '로그인됨')} · 폰을 바꿔도 같은 계정으로 로그인하면 그대로 이어집니다.</span><button id="logout">로그아웃</button></div>`
+    : `<div class="acct"><b>🔒 기록 지키기</b><span>지금 기록은 이 휴대폰에만 있습니다. 로그인하면 폰을 바꾸거나 캐시를 지워도 그대로 남습니다.</span><div class="ssos">${ssoBtns()}</div></div>`;
+  if (ban) ban.innerHTML = on && !sbUser && S.days.length ? `<button class="saveban" id="saveGo">🔒 기록이 이 폰에만 있습니다 · <b>로그인해서 지키기 ›</b></button>` : '';
+  $$('.sso').forEach(b => b.onclick = () => login(b.dataset.p));
+  if ($('#logout')) $('#logout').onclick = async () => { await sb.auth.signOut(); sbUser = null; renderAcct(); };
+  if ($('#saveGo')) $('#saveGo').onclick = () => { show('log'); setTimeout(() => $('#acct').scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); };
+}
 if (unlocked() && !needOnb()) { $('#cover').classList.add('hide', 'now'); boot(); }   // 다시 온 사람은 표지 없이 바로 오늘 운동
 
 /* ---------- 운동 상세 ---------- */
@@ -757,7 +801,7 @@ function renderGrowEx() {
   function bindChips() { box.querySelectorAll('.chips button').forEach(b => b.onclick = () => { growPick = b.dataset.id; renderGrowEx(); }); }
 }
 function renderLog() {
-  header(); renderDaySum(); renderGrowWeek(); renderGrowEx();
+  header(); renderAcct(); renderDaySum(); renderGrowWeek(); renderGrowEx();
   const t = today(), wk = S.days.filter(d => { const g = P.daysBetween(d, t); return g >= 0 && g < 7; }).length;
   let sets = 0; for (const id in S.ex) for (const h of S.ex[id].hist) sets += h.checks.filter(Boolean).length;
   const sq = S.ex.squat ? Math.max(0, ...S.ex.squat.hist.filter(h => h.done && h.w).map(h => h.w)) : 0;
@@ -784,7 +828,7 @@ function renderLog() {
   $('#hist').innerHTML = rows.slice(0, 12).map(([d, id, h]) => `<div><b>${d.slice(5).replace('-', '/')}</b><span>${EX[id].name}</span><small>${EX[id].track === 'weight' ? `${h.w ?? '-'}kg × ${h.reps}회 · ` : ''}${h.checks.filter(Boolean).length}세트${h.rating ? ' · ' + P.RATING[h.rating].t : ''}</small></div>`).join('') || '<p class="lead">아직 기록이 없다네.</p>';
 }
 
-header(); renderToday();
+header(); renderToday(); sbInit();
 window.__app = { S, openEx, show, openSheet, save };
 window.__openEx = openEx;
 /* 3D 화면 잠금: 기본은 고정(스크롤해도 안 돌아감), 버튼을 누르면 손가락으로 돌려보기 */

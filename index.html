@@ -505,6 +505,16 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
 .swlist{display:grid;gap:8px;margin-top:12px}.swlist button{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:#fff}
 .swlist b{display:block;font-size:15px}.swlist span{font-size:12px;color:var(--sub)}.swlist .back{background:#fff4ec}
 .rt.slim{padding:12px 14px}.rt.slim p{display:flex;align-items:center;margin:0 0 10px;font-size:13px;color:var(--sub)}.rt.slim .wk{margin-left:auto;font-size:12px;font-weight:600;color:var(--ink)}
+
+/* 로그인·기록 저장 */
+.acct{margin:18px 0 4px;padding:14px;border-radius:20px;background:#fff;border:1px solid var(--gb,var(--line))}
+.acct b{display:block;font-size:14.5px;margin-bottom:4px}.acct span{display:block;font-size:12.5px;color:var(--sub);line-height:1.55}
+.acct.on{background:#f3f8f4}.acct #logout{margin-top:10px;background:transparent;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:12px}
+.ssos,.gsso>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.sso{display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border-radius:14px;font-size:13.5px;font-weight:600;border:1px solid rgba(29,26,24,.15);background:#fff;color:#1d1a18}
+.sso i{font-style:normal;font-weight:800}.sso.g i{color:#4285f4}.sso.k{background:#fee500;border-color:#fee500;color:#191600}
+.gsso{margin-top:14px;padding-top:12px;border-top:1px solid rgba(29,26,24,.1)}.gsso p{margin:0;font-size:12px;color:var(--sub)}
+.saveban{display:block;width:100%;text-align:left;margin:0 0 12px;padding:10px 14px;border-radius:14px;border:1px dashed rgba(196,82,15,.35);background:#fff7ef;font-size:12.5px;color:var(--ink)}.saveban b{color:#a8440a}
 </style></head>
 <body><div class="phone">
 
@@ -523,6 +533,7 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
     <button class="btn dark" id="gGo2" type="submit">비법서 열기</button>
     <p class="gmsg" id="gMsg" role="status"></p>
     <p class="gnote">코드는 처음 연 휴대폰 한 대에서만 쓸 수 있어요. 다음부터는 코드 없이 바로 열려요.</p>
+    <div class="gsso" id="gSso" hidden></div>
   </form>
 </section>
 
@@ -535,6 +546,7 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
   <p class="lead" id="todayLead">전신 · 약 45분</p>
   <div class="note memo"><span>🎅</span><div id="memo"></div></div>
   <div id="lvAsk"></div>
+  <div id="saveBan"></div>
   <div id="howto"></div>
   <div class="sec" id="condSec" style="margin-top:4px">오늘 컨디션은 어떤가?</div>
   <div class="conds" id="conds"></div>
@@ -597,6 +609,7 @@ details.fold[open] .chev::after{transform:translate(0,3px) rotate(-135deg)}
   <div class="card grow" id="growWeek"></div>
   <div class="card grow" id="growEx"></div>
   <div class="note" style="margin-top:14px"><span>🎅</span><div id="modeNote"></div></div>
+  <div id="acct"></div>
   <div class="sec">나에게 맞추기</div>
   <div class="card">
     <div class="setrow"><div class="lb">나의 코스</div><div class="seg" id="lvSeg"></div><div class="hs" id="lvHint"></div></div>
