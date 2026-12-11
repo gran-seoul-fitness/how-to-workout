@@ -545,16 +545,16 @@ function renderSetbar() {
   if ($('#sbNext')) $('#sbNext').onclick = () => { const nx = trackables().find(k => k !== cur && !isDone(k)); if (nx) openEx(nx); else show('today'); };
 }
 /* 처음 무게 고르기: 쉬운 쪽부터. 코스에 맞는 칸을 진하게 */
-const SM = ['빈 바부터(원판 없이) 시작합니다. 기록은 끼운 원판 무게만 적어도 됩니다.', [0, 5, 10], ['빈 바', '+5kg', '+10kg']];
-const MC = t => [t || '기구의 무게 핀입니다. 가장 가벼운 칸부터 10번 해 보고 정합니다.'], CB = '케이블 핀 무게(한쪽)입니다. 가벼운 칸부터 해 보고 정합니다.';
+const SM = ['빈 바부터(원판 없이) 시작하세요. 기록은 끼운 원판 무게만 적어도 됩니다.', [0, 5, 10], ['빈 바', '+5kg', '+10kg']];
+const MC = t => [t || '기구의 무게 핀입니다. 가장 가벼운 칸부터 10번 해 보고 정하세요.'], CB = '케이블 핀 무게(한쪽)입니다. 가벼운 칸부터 해 보고 정하세요.';
 const START = {
-  squat: ['덤벨 하나를 세워 가슴에 안습니다.', [4, 6, 8]], goodam: ['덤벨 하나를 가슴에, 가볍게.', [2, 4, 6]], rdl: ['양손에 하나씩 드는 덤벨 한 개 무게입니다.', [4, 6, 8]],
+  squat: ['덤벨 하나를 세워 가슴에 안으세요.', [4, 6, 8]], goodam: ['덤벨 하나를 가슴에, 가볍게.', [2, 4, 6]], rdl: ['양손에 하나씩 드는 덤벨 한 개 무게입니다.', [4, 6, 8]],
   dbcurl: ['한 손 덤벨 무게입니다.', [2, 3, 5]], dboh: ['덤벨 하나 무게입니다.', [3, 5, 7]], rdfly: ['한 손 덤벨 무게입니다. 아주 가볍게.', [1, 2, 3]], dbbench: ['한 손 덤벨 무게입니다.', [3, 5, 7]],
-  dbrow1: ['한 손 덤벨 무게입니다.', [4, 6, 8]], dbsp: ['한 손 덤벨 무게입니다.', [2, 3, 5]], hipthrust: ['맨몸으로 먼저 해 보고, 쉬우면 덤벨 하나를 골반 위에 올립니다.', [0, 6, 10], ['맨몸', '6kg', '10kg']],
+  dbrow1: ['한 손 덤벨 무게입니다.', [4, 6, 8]], dbsp: ['한 손 덤벨 무게입니다.', [2, 3, 5]], hipthrust: ['맨몸으로 먼저 해 보고, 쉬우면 덤벨 하나를 골반 위에 올리세요.', [0, 6, 10], ['맨몸', '6kg', '10kg']],
   smsquat: SM, smrdl: SM, smrow: SM, smcalf: SM, smbench: SM, smsp: SM, smsplit: SM,
   latpd: [...MC(), [10, 15, 20]], chest: [...MC(), [5, 10, 15]], row: [...MC(), [10, 15, 20]], facepull: [CB, [5, 7.5, 10]], cpush: [CB, [5, 7.5, 10]],
-  lext: [...MC(), [10, 15, 20]], lcurl: [...MC(), [10, 15, 20]], hadd: [...MC(), [15, 20, 25]], habd: [...MC(), [15, 20, 25]], legpress: [...MC('기구에 적힌 원판·핀 무게예요(썰매 무게 빼고). 가볍게 시작합니다.'), [20, 30, 40]],
-  aspull: ['보조 무게입니다. 숫자가 클수록 쉽습니다. 처음엔 넉넉하게 도움 받고 시작합니다.', [40, 30, 20]],
+  lext: [...MC(), [10, 15, 20]], lcurl: [...MC(), [10, 15, 20]], hadd: [...MC(), [15, 20, 25]], habd: [...MC(), [15, 20, 25]], legpress: [...MC('기구에 적힌 원판·핀 무게예요(썰매 무게 빼고). 가볍게 시작하세요.'), [20, 30, 40]],
+  aspull: ['보조 무게입니다. 숫자가 클수록 쉽습니다. 처음엔 넉넉하게 도움 받고 시작하세요.', [40, 30, 20]],
   cfly: [CB, [2.5, 5, 7.5]], cflyl: [CB, [2.5, 5, 7.5]], cflyh: [CB, [2.5, 5, 7.5]], clat: [CB, [2.5, 5, 7.5]], cfrontr: [CB, [2.5, 5, 7.5]], sapd: [CB, [5, 10, 15]], cstrow: [CB, [10, 15, 20]],
   cshrug: [CB, [10, 15, 20]], ccurl: [CB, [5, 7.5, 10]], cohtri: [CB, [5, 7.5, 10]], pallof: [CB, [5, 7.5, 10]], wchop: [CB, [5, 7.5, 10]]
 };
@@ -875,6 +875,7 @@ const IMP = /([가-힣])게(?=[.!])/g;   // '~하게.' 명령 → '~하세요.' 
 function plainText(t, imp) {
   for (const [re, to] of PLAIN_RULES) t = t.replace(re, to);
   if (imp) t = t.replace(IMP, (m, c) => (hasFin(c) ? c + '으' : c) + '세요');
+  if (imp) t = t.replace(/([가-힣])지(?=[.!])/g, (m, c) => hasFin(c) ? c + '습니다' : jamo(c, 17) + '니다');   // '~무너지지.' → '무너집니다.'
   return t;
 }
 function plainize(root) {
@@ -888,6 +889,8 @@ if (PLAIN) {
   const img = $('#cover img'); if (img) { img.src = 'guide-cover.png'; img.alt = '운동 가이드'; }
   $$('#cover .tag, #onb .tag').forEach(t => t.textContent = 'GRAN SEOUL FITNESS');
   const cp = $('#cover p'); if (cp) cp.innerHTML = '3D로 보고 따라 하는<br>그랑서울 피트니스 운동 가이드입니다.';
+  const gi = $('#gCode'); if (gi) gi.placeholder = '교환 코드 (XXXX-XXXX)';
+  $$('[aria-label],[alt],[title]').forEach(el => ['aria-label', 'alt', 'title'].forEach(k => { const v = el.getAttribute(k); if (v) el.setAttribute(k, plainText(v, false)); }));
   plainize(document.body);
   new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') { const el = m.target.parentElement; if (el) { const v = plainText(m.target.nodeValue, !el.closest(SKIP_IMP)); if (v !== m.target.nodeValue) m.target.nodeValue = v; } } else m.addedNodes.forEach(x => x.nodeType === 3 ? plainize(x.parentNode) : x.nodeType === 1 && plainize(x)); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
