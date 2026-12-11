@@ -257,7 +257,7 @@ async function activate(code, quiet) {   // 코드 ↔ 카카오 계정 묶기(�
   $('#gGo2').disabled = false;
   if (r.ok) { try { localStorage.setItem(KEY_LS, r.code || code); } catch (e) { } S.boundTo = sbUser && sbUser.id; save();
     if (!$('#gate').hidden) { msg.className = 'gmsg ok'; msg.textContent = '봉인이 풀렸습니다!'; setTimeout(() => { $('#gate').hidden = true; $('#open').hidden = false; enterApp(); }, 600); } return r; }
-  if (!quiet || !$('#gate').hidden) msg.textContent = { server: '코드 장부를 열지 못했습니다. 데스크에 말해 주세요.', used: '이미 다른 카카오 계정에 연결된 코드입니다. 데스크에 문의해 주세요.', nocode: '이 카카오 계정에 연결된 코드가 아직 없습니다. 교환 코드를 넣고 다시 눌러 주세요.', login: '로그인이 풀렸습니다. 다시 눌러 주세요.', net: '연결이 불안정합니다. 잠시 뒤 다시 눌러 주세요.' }[r.err] || '없는 코드입니다. 다시 확인해 주세요.';
+  if (!quiet || !$('#gate').hidden) msg.textContent = { server: '코드 장부를 열지 못했습니다. 데스크에 말해 주세요.', used: '이미 다른 카카오 계정에 연결된 코드입니다. 데스크에 문의해 주세요.', nocode: '처음 한 번만 교환 코드가 필요합니다. 코드를 넣고 다시 눌러 주세요. 다음부터는 카카오만 누르면 열립니다.', login: '로그인이 풀렸습니다. 다시 눌러 주세요.', net: '연결이 불안정합니다. 잠시 뒤 다시 눌러 주세요.' }[r.err] || '없는 코드입니다. 다시 확인해 주세요.';
   return r;
 }
 initGate();
