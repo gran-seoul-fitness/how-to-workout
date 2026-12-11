@@ -67,9 +67,26 @@ function nextOf(f) {   // 같은 초점에서 지난번에 A를 했으면 B, 아
 function routineToday() { const c = cond(); if (c === 'tired') return 'easy'; const f = focusToday(), pk = S.rtPick && S.rtPick[today()]; return pk && ROUTINES[pk] && ROUTINES[pk].f === f ? pk : nextOf(f); }
 const thisWeek = () => S.days.filter(d => { const g = P.daysBetween(d, today()); return g >= 0 && g < 7; }).length;
 
+/* ---------- 4주 이후: 2라운드 · 자유 운동 ---------- */
+const free = () => S.mode === 'free';
+const round = () => S.round || 1;
+const planDone = () => !free() && S.start && S.days.length && P.daysBetween(S.start, today()) >= 28;   // 4주(28일)가 지나면
 function header() {
-  $('#weekPill').textContent = `${week()}주차 · ${W().title}`;
-  $('#memo').textContent = W().memo;
+  $('#weekPill').textContent = free() ? `자유 운동${round() > 1 ? ' · ' + (round() - 1) + '라운드 완료' : ''}` : `${round() > 1 ? round() + '라운드 · ' : ''}${week()}주차 · ${W().title}`;
+  $('#memo').textContent = free() ? '그날 하고 싶은 부위를 골라 하게. 무게는 기록을 보고 맞춰 주겠네.' : planDone() ? '4주를 끝까지 해냈구먼! 아래에서 다음 길을 골라 주게.' : W().memo;
+}
+function startRound() { S.round = round() + 1; S.start = today(); S.mode = 'plan'; delete S.lvChk; delete S.lvMsg; if (lv() < 3) setLevel(lv() + 1); save(); }
+function goFree() { S.mode = 'free'; save(); }
+function renderRound() {
+  const box = $('#roundBox'); if (!box) return;
+  if (!planDone()) { box.innerHTML = ''; return; }
+  let sets = 0; for (const id in S.ex) for (const h of S.ex[id].hist) if (h.d >= S.start) sets += h.checks.filter(Boolean).length;
+  const n = S.days.filter(d => d >= S.start).length, up = lv() < 3 ? `코스를 <b>${LEVELS[lv() + 1].em} ${LEVELS[lv() + 1].name}</b>로 한 단계 올려서` : '같은 코스에서 무게를 더 올려서';
+  box.innerHTML = `<div class="round"><b>🎉 4주 플랜을 끝까지 해냈구먼!</b><p>이번 ${round() > 1 ? round() + '라운드' : '4주'} 동안 <b>${n}일</b> 운동하고 <b>${sets}세트</b>를 해냈다네. 이제 둘 중 하나를 골라 주게.</p>
+    <button class="rb" id="rdGo"><i>🔁</i><span><b>${round() + 1}라운드 시작</b><small>1주차부터 다시, ${up}</small></span></button>
+    <button class="rb" id="rdFree"><i>🧭</i><span><b>자유 운동</b><small>주차 없이 그날 하고 싶은 부위로. 기록과 무게 추천은 그대로</small></span></button></div>`;
+  $('#rdGo').onclick = () => { startRound(); renderToday(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  $('#rdFree').onclick = () => { goFree(); renderToday(); };
 }
 
 function setLevel(k) { S.level = k; S.pace = LEVELS[k].pace; delete S.focusUser; save(); }
@@ -129,7 +146,7 @@ function renderLvAsk() {
 /* ---------- 오늘 ---------- */
 let condOpen = false;
 function renderToday() {
-  header(); renderLvAsk();
+  header(); renderRound(); if (planDone()) $('#lvAsk').innerHTML = ''; else renderLvAsk();
   const c = cond();
   const mini = c && !condOpen; $('#condSec').hidden = mini;
   $('#conds').className = mini ? 'conds mini' : 'conds';
@@ -834,6 +851,9 @@ function renderLog() {
   $('#modeNote').innerHTML = !S.days.length ? `아직 첫 운동 전이라네. <b>${LEVELS[lv()].em} ${LEVELS[lv()].name} 코스</b>로 시작하고, 세트를 체크하고 운동 후 느낌을 알려 주면 다음 무게를 맞춰 주겠네. 올릴 땐 <b>횟수 먼저(+2회), 12회가 되면 무게 한 단계</b>라네.` : (S.pace === 'auto' ? `최근 2주 출석을 보니 <b>${md === 'steady' ? '꾸준 모드' : '천천히 모드'}</b>라네. ` : `직접 고른 <b>${P.PACE[S.pace]}</b> 속도라네. `) +
     (md === 'steady' ? '같은 무게로 두 번 연속 깔끔하게 해내거나, "쉬웠어요"가 나오면 바로 올려 주겠네.' : '같은 무게로 두 번 연속 해내고 여유가 있을 때, 또는 3주 차에 한 단계 올리겠네.') +
     ' 올릴 땐 <b>횟수 먼저(+2회), 12회가 되면 무게 한 단계</b>라네.';
+  $('#planSeg').innerHTML = `<button data-k="plan" class="${free() ? '' : 'on'}">4주 플랜${round() > 1 ? ' · ' + round() + '라운드' : ''}</button><button data-k="free" class="${free() ? 'on' : ''}">자유 운동</button>`;
+  $('#planHint').textContent = free() ? '주차 없이 하고 싶은 부위로 운동합니다. 4주 플랜을 누르면 1주차부터 새 라운드를 시작합니다.' : '1주차부터 4주 동안 단계별로 올라갑니다. 4주가 끝나면 2라운드와 자유 운동 중에 고를 수 있습니다.';
+  $$('#planSeg button').forEach(b => b.onclick = () => { if (b.dataset.k === 'free') { if (!free()) goFree(); } else if (free()) { S.round = round() + 1; S.start = today(); S.mode = 'plan'; delete S.lvChk; save(); } renderLog(); });
   $('#lvSeg').innerHTML = [1, 2, 3].map(k => `<button data-k="${k}" class="${lv() === k ? 'on' : ''}">${LEVELS[k].em} ${LEVELS[k].name}</button>`).join('');
   $('#lvHint').textContent = LEVELS[lv()].d;
   $$('#lvSeg button').forEach(b => b.onclick = () => { setLevel(+b.dataset.k); renderLog(); });
