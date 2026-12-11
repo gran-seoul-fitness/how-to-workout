@@ -106,7 +106,7 @@ function renderOnbRes() {
   $('#onbBody').innerHTML = `<h2>자네에게 맞는 코스를 골랐다네</h2><p class="q-sub">대답을 보고 산타가 정했습니다.</p>
   <div class="onb-res"><div class="lvb"><span>${L.em}</span>${L.name} 코스</div><p>${L.d}</p>
   ${pains.length ? `<div class="onb-pain">🩹 ${pains.map(p => PAIN[p].n).join('·')}에 부담이 큰 운동은 덜 부담되는 운동으로 바꿔 두겠네. 통증이 계속되면 운동 전에 트레이너나 병원과 먼저 상의하게.</div>` : ''}
-  <ol class="onb-how"><li><b>1</b><span>매일 <b>오늘 컨디션</b>을 고르면 그날 할 운동을 골라 주겠네.</span></li><li><b>2</b><span>운동을 누르면 <b>3D 동작</b>과 <b>기구 세팅</b>이 나온다네. 세팅부터 맞추게.</span></li><li><b>3</b><span>한 세트 끝날 때마다 아래 <b>✓ 세트 완료</b>를 누르게. 쉬는 시간은 내가 재 주겠네.</span></li></ol>
+  <ol class="onb-how"><li><b>1</b><span>매일 <b>오늘 컨디션</b>을 고르면 그날 할 운동을 골라 주겠네.</span></li><li><b>2</b><span>운동을 누르면 <b>3D 동작</b>과 <b>기구 세팅</b>이 나온다네. 세팅부터 맞추게.</span></li><li><b>3</b><span>한 세트 끝날 때마다 아래 <b>✓ 세트 완료</b>를 누르게. 쉬는 시간은 산타가 재 주겠네.</span></li></ol>
   <p class="onb-note">코스·운동 날짜·불편한 곳은 <b>기록 → 나에게 맞추기</b>에서 언제든 바꿀 수 있습니다. 첫 주가 지나면 산타가 한 번 더 물어보겠습니다.</p></div>
   <button class="onb-next" id="onbGo">비법서 시작하기</button>`;
   $('#onbGo').onclick = () => { setLevel(k); S.goal = onbA.days || 3; S.pain = pains; S.lvAt = today(); save(); closeOnb(); };
