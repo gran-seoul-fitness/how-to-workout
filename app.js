@@ -157,12 +157,14 @@ function renderToday() {
 /* 오늘의 숨은 비법: 아직 안 열어 본 운동을 하루 하나씩 꺼내 보여 줍니다 */
 function renderFind(skip) {
   const box = $('#find'); if (!box) return;
+  const done = S.days.includes(today()) || (cond() && trackables().length && allDoneToday());   // 오늘 운동을 마친 뒤에만 보여 줌
+  if (!done) { box.innerHTML = ''; return; }
   const opened = S.opened || {}, all = Object.keys(EX).filter(k => !EX[k].guide && !skip.includes(k));
   const fresh = all.filter(k => !opened[k] && !(S.ex[k] && S.ex[k].hist.length)), pool = fresh.length ? fresh : all;
   const seed = [...today()].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), k = pool[seed % pool.length], e = EX[k]; if (!e) { box.innerHTML = ''; return; }
   const r = e.roles ? e.roles(e.conc || 'up') : {}, mus = Object.keys(r).filter(m => r[m] === 'T' || r[m] === 'R').slice(0, 3).map(m => MUS[m]);
   const seenN = Object.keys(EX).filter(x => opened[x] || (S.ex[x] && S.ex[x].hist.length)).length, total = Object.keys(EX).length;
-  box.innerHTML = `<div class="find"><div class="fk"><span>🎁 오늘의 숨은 비법</span><small>${seenN} / ${total}가지 펼쳐 봄</small></div>
+  box.innerHTML = `<div class="find"><div class="fk"><span>🎁 수고했네! 숨은 비법 하나 보여 주겠네</span><small>${seenN} / ${total}가지 펼쳐 봄</small></div>
   <button class="fx" data-ex="${k}"><b>${e.name}</b><span>${e.desc}</span><em>${mus.map(m => `<i>${m}</i>`).join('')}<u>3D로 보기 ›</u></em></button>
   <button class="fall" id="findAll">부위별로 ${total}가지 운동 모두 둘러보기 →</button></div>`;
   box.querySelector('.fx').onclick = () => openEx(k); $('#findAll').onclick = () => show('map');
